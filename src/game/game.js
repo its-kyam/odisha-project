@@ -8,7 +8,7 @@ const INTERACT_DISTANCE = 72
 const PLAYER_RADIUS = 9
 
 /**
- * @typedef {{speaker:string, text:string, place:string}} Dialogue
+ * @typedef {{speaker:string, text:string, place:string, slide:number}} Dialogue
  * @typedef {{x:number, y:number, latitude:number, longitude:number, nearbyName:string, nearbyRegion:string, nearbyKind:string, discovered:string[], total:number, progress:number, health:number, charms:number, enemiesRemaining:number, combatMessage:string, activeTarget:{type:'person'|'place', name:string}|null, dialogue:Dialogue|null, zoom:number}} GameState
  */
 
@@ -224,7 +224,12 @@ export class OdishaGame {
       .reduce((best, current) => current.distance < best.distance ? current : best)
     if (nearestNpc.distance < INTERACT_DISTANCE) {
       const line = nearestNpc.person.lines[Math.floor(this.elapsed / 5) % nearestNpc.person.lines.length]
-      this.publishState({ speaker: nearestNpc.person.name, text: line, place: 'A local story' })
+      this.publishState({
+        speaker: nearestNpc.person.name,
+        text: line,
+        place: 'A local story',
+        slide: nearestNpc.person.presentationSlide,
+      })
       return
     }
     const nearestPlace = pointsOfInterest
@@ -235,8 +240,21 @@ export class OdishaGame {
       this.discovered.add(place.id)
       const info = locations.find((item) => item.id === place.id)
       if (!info) return
-      this.publishState({ speaker: place.name, text: info.description, place: `${place.kind} · ${place.region}` })
+      this.publishState({
+        speaker: place.name,
+        text: info.description,
+        place: `${place.kind} · ${place.region}`,
+        slide: place.presentationSlide,
+      })
     }
+  }
+
+  /** @param {string} placeId */
+  discoverPlace(placeId) {
+    const place = pointsOfInterest.find((spot) => spot.id === placeId)
+    if (!place) throw new Error(`Unknown place: ${placeId}`)
+    this.discovered.add(place.id)
+    this.publishState()
   }
 
   dismissDialogue() {

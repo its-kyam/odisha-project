@@ -241,7 +241,9 @@ button { color: inherit; }
 .mini-outline { fill: none; stroke: #d2bf82; stroke-width: 9; stroke-linejoin: round; }
 .mini-river { fill: none; stroke: #57959a; stroke-width: 17; stroke-linecap: square; }
 .mini-coast { fill: none; stroke: #d8c18d; stroke-width: 8; stroke-dasharray: 12 12; }
-.mini-place { fill: #e6c674; stroke: #34463a; stroke-width: 5; }
+.mini-place { fill: #e6c674; fill-opacity: .2; stroke: #d8bf7b; stroke-width: 8; cursor: pointer; transition: fill-opacity .16s, stroke-width .16s; }
+.mini-place:hover, .mini-place:focus-visible { fill-opacity: .65; stroke-width: 12; outline: none; }
+.mini-place-found { fill-opacity: .78; }
 .player-halo { fill: #e1b964; opacity: .27; }
 .player-dot { fill: #f4e7bd; stroke: #3f5744; stroke-width: 5; }
 .map-card-footer { padding: 8px 2px 6px; color: #a8b09a; font-size: 7px; letter-spacing: .05em; }
@@ -352,6 +354,97 @@ kbd {
 .dialogue-card p { margin: 13px 0 12px 41px; color: #3e4738; font-family: var(--serif); font-size: 15px; line-height: 1.52; }
 .dialogue-continue { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 0; border: 0; background: transparent; color: #75684e; font-size: 7px; cursor: pointer; }
 .dialogue-continue kbd { border-color: #a78b5c; color: #463b2d; }
+
+.presentation-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  background: #101d1b;
+}
+
+.presentation-dialog {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #101d1b;
+  color: inherit;
+}
+
+.presentation-content {
+  position: absolute;
+  inset: 0;
+}
+
+.presentation-heading {
+  position: absolute;
+  z-index: 2;
+  top: 15px;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 30px);
+  padding: 8px 9px 8px 12px;
+  border: 1px solid rgba(229, 214, 167, .35);
+  background: rgba(18, 33, 30, .86);
+  backdrop-filter: blur(5px);
+}
+
+.presentation-heading > span { display: grid; gap: 4px; }
+.presentation-heading strong { color: #eee2c2; font-family: 'Luckiest Guy', cursive; font-size: 15px; font-weight: 400; }
+.presentation-heading small { color: #b9b69c; font-family: var(--mono); font-size: 7px; letter-spacing: .08em; }
+
+.presentation-close {
+  display: grid;
+  flex: 0 0 31px;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid rgba(229, 214, 167, .45);
+  background: rgba(255, 248, 227, .08);
+  color: #eee2c2;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.presentation-close:hover, .slide-step:hover, .presentation-open:hover { border-color: #d2bf85; color: #fff0c4; }
+
+.presentation-preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #101d1b;
+}
+
+.presentation-slide { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.presentation-controls {
+  position: absolute;
+  z-index: 2;
+  bottom: 15px;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(229, 214, 167, .35);
+  background: rgba(18, 33, 30, .88);
+  backdrop-filter: blur(5px);
+}
+
+.presentation-controls > span { min-width: 36px; color: #eee2c2; font-family: var(--mono); font-size: 9px; text-align: center; }
+.slide-step, .presentation-open { display: flex; align-items: center; justify-content: center; min-width: 84px; height: 32px; padding: 0 9px; border: 1px solid rgba(229, 214, 167, .4); background: rgba(255, 248, 227, .08); color: #eee2c2; font-family: var(--mono); font-size: 7px; letter-spacing: .05em; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.presentation-open { min-width: 70px; }
 
 .coordinate-stamp { right: 264px; bottom: 29px; display: grid; gap: 4px; color: rgba(236, 228, 196, .67); font-size: 7px; text-align: right; }
 .coordinate-stamp span:first-child { color: #d3c18e; letter-spacing: .17em; }
@@ -480,6 +573,19 @@ kbd {
   .progress-track { width: clamp(60px, 19vw, 95px); }
   .attribution { font-size: 6px; text-align: right; }
   .dialogue-card { bottom: 9px; }
+  .presentation-heading { top: 8px; right: 8px; }
+  .presentation-controls { bottom: 8px; gap: 5px; padding: 6px; }
+  .slide-step { min-width: 65px; font-size: 6px; }
+  .presentation-open { min-width: 58px; font-size: 6px; }
+}
+
+@media (max-height: 650px) {
+  .app-shell { min-height: 0; }
+  .masthead { flex-basis: 58px; }
+  .bottom-bar { flex-basis: 48px; }
+  .game-frame { margin-block: 6px; }
+  .presentation-heading { top: 6px; right: 8px; }
+  .presentation-controls { bottom: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

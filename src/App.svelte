@@ -1,6 +1,8 @@
 <script>
   import { onMount } from 'svelte'
+  import { fade } from 'svelte/transition'
   import MiniMap from './components/MiniMap.svelte'
+  import { DiscoveryAudio } from './game/discovery-audio.js'
   import { OdishaGame } from './game/game.js'
   import { boundary, pointsOfInterest } from './game/world/world.js'
 
@@ -8,8 +10,12 @@
   let canvas
   /** @type {OdishaGame | undefined} */
   let game = $state()
+  let activeSlide = $state(/** @type {{number:number,title:string,source:string}|null} */ (null))
+  let soundEnabled = $state(false)
+  /** @type {DiscoveryAudio | undefined} */
+  let discoveryAudio
   let menu = $state('')
-  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place',name:string}|null,dialogue:{speaker:string,text:string,place:string}|null,zoom:number}} */
+  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide:number}|null,zoom:number}} */
   let gameState = $state({
     x: 0,
     y: 0,
@@ -36,6 +42,16 @@
   const mapPath = boundary.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ') + ' Z'
 
   const locationDots = pointsOfInterest
+  const presentationTitles = [
+    'Traditions of Odisha',
+    'Introduction',
+    'Festivals',
+    'Dance and Music',
+    'Art and Handlooms',
+    'Food and Daily Customs',
+    'Sacred Months',
+    'Thank You',
+  ]
   /** @type {Record<'up'|'left'|'down'|'right', string[]>} */
   const keys = {
     up: ['w', 'arrowup'],
@@ -49,9 +65,21 @@
     const key = event.key.toLowerCase()
     if (['arrowup', 'arrowleft', 'arrowdown', 'arrowright', ' '].includes(key)) event.preventDefault()
     if (key === 'escape') {
+      if (activeSlide) {
+        closePresentation()
+        return
+      }
       if (menu === 'settings') menu = 'pause'
       else menu = menu ? '' : 'pause'
       pressed.clear()
+      return
+    }
+    if (activeSlide) {
+      if (key === 'arrowright' || key === ' ' || key === 'e') {
+        if (!event.repeat) stepPresentation(1)
+      } else if (key === 'arrowleft' && !event.repeat) {
+        stepPresentation(-1)
+      }
       return
     }
     if (key === 'e' || key === ' ') {
@@ -85,8 +113,44 @@
       down: read('down'),
       right: read('right'),
       run: pressed.has('shift'),
-      paused: Boolean(menu || gameState.dialogue),
+      paused: Boolean(menu || gameState.dialogue || activeSlide),
     }
+  }
+
+  /** @param {number} slideNumber @param {string} source */
+  function showPresentationSlide(slideNumber, source) {
+    const title = presentationTitles[slideNumber - 1]
+    if (!title) throw new Error(`Unknown presentation slide: ${slideNumber}`)
+    activeSlide = { number: slideNumber, title, source }
+    menu = ''
+    if (soundEnabled) discoveryAudio?.play()
+  }
+
+  /** @param {string} placeId */
+  function openPlaceSlide(placeId) {
+    const place = locationDots.find((spot) => spot.id === placeId)
+    if (!place) return
+    if (gameState.dialogue) game?.dismissDialogue()
+    game?.discoverPlace(placeId)
+    showPresentationSlide(place.presentationSlide, place.name)
+  }
+
+  function closePresentation() {
+    activeSlide = null
+    if (gameState.dialogue) game?.dismissDialogue()
+  }
+
+  /** @param {number} offset */
+  function stepPresentation(offset) {
+    if (!activeSlide) return
+    const total = presentationTitles.length
+    const nextNumber = (activeSlide.number - 1 + offset + total) % total + 1
+    showPresentationSlide(nextNumber, activeSlide.source)
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled
+    if (soundEnabled) discoveryAudio?.play()
   }
 
   /** @param {WheelEvent} event */
@@ -122,8 +186,13 @@
   }
 
   onMount(() => {
+    discoveryAudio = new DiscoveryAudio()
     const activeGame = new OdishaGame(canvas, (nextState) => {
       gameState = nextState
+      if (nextState.dialogue) {
+        showPresentationSlide(nextState.dialogue.slide, nextState.dialogue.speaker)
+        activeGame.dismissDialogue()
+      }
     })
     game = activeGame
     const resize = () => activeGame.resize(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio || 1)
@@ -150,6 +219,7 @@
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', clearKeys)
+      discoveryAudio?.dispose()
     }
   })
 </script>
@@ -195,6 +265,16 @@
           {gameState.charms}
         </span>
       </div>
+      <button class={`icon-button ${soundEnabled ? 'active' : ''}`} aria-label={soundEnabled ? 'Turn sound off' : 'Turn sound on'} aria-pressed={soundEnabled} onclick={toggleSound}>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 8v4h3l4 3V5L6 8H3z" />
+          {#if soundEnabled}
+            <path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" />
+          {:else}
+            <path d="m13 8 4 4m0-4-4 4" />
+          {/if}
+        </svg>
+      </button>
       <button class={`icon-button ${menu === 'pause' ? 'active' : ''}`} aria-label={menu ? 'Resume game' : 'Pause game'} onclick={() => (menu = menu ? '' : 'pause')}>
         {#if menu}
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 4 4 7-8" /></svg>
@@ -228,7 +308,7 @@
       <div class="location-meta"><span>{gameState.nearbyRegion}</span><i></i><span>{gameState.nearbyKind}</span></div>
     </div>
 
-    <MiniMap state={gameState} spots={locationDots} path={mapPath} />
+    <MiniMap state={gameState} spots={locationDots} path={mapPath} onSelect={openPlaceSlide} />
 
     <div class="controls-card">
       <div class="control-set">
@@ -250,7 +330,7 @@
       <div class="combat-toast" role="status">{gameState.combatMessage}</div>
     {/if}
 
-    {#if gameState.dialogue}
+    {#if gameState.dialogue && !activeSlide}
       <section class="dialogue-card" aria-live="polite">
         <div class="dialogue-heading">
           <span class="dialogue-seal" aria-hidden="true">
@@ -262,6 +342,35 @@
         <p>{gameState.dialogue.text}</p>
         <button class="dialogue-continue" onclick={() => game?.dismissDialogue()}><kbd>E</kbd> OR CLICK TO CONTINUE</button>
       </section>
+    {/if}
+
+    {#if activeSlide}
+      <div class="presentation-backdrop" role="presentation">
+        <dialog open class="presentation-dialog" aria-modal="true" aria-labelledby="presentation-title">
+          <div class="presentation-content">
+            <div class="presentation-preview">
+              {#key activeSlide.number}
+                <img
+                  class="presentation-slide"
+                  transition:fade={{ duration: 420 }}
+                  src={`/presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
+                  alt={`Slide ${activeSlide.number}: ${activeSlide.title}`}
+                />
+              {/key}
+            </div>
+            <div class="presentation-heading">
+              <span><strong id="presentation-title">{activeSlide.title}</strong><small>FROM {activeSlide.source} · SLIDE {activeSlide.number} OF 8</small></span>
+              <button class="presentation-close" aria-label="Close presentation" onclick={closePresentation}>×</button>
+            </div>
+            <nav class="presentation-controls" aria-label="Presentation controls">
+              <button class="slide-step" onclick={() => stepPresentation(-1)}>← PREVIOUS</button>
+              <span>{activeSlide.number} / {presentationTitles.length}</span>
+              <a class="presentation-open" href="/Traditions_of_Odisha_Temples.pptx" target="_blank" rel="noreferrer">OPEN DECK ↗</a>
+              <button class="slide-step" onclick={() => stepPresentation(1)}>NEXT →</button>
+            </nav>
+          </div>
+        </dialog>
+      </div>
     {/if}
 
     {#if menu}
