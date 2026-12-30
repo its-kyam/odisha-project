@@ -246,6 +246,8 @@ button { color: inherit; }
 .mini-place-found { fill-opacity: .78; }
 .player-halo { fill: #e1b964; opacity: .27; }
 .player-dot { fill: #f4e7bd; stroke: #3f5744; stroke-width: 5; }
+.mini-boss circle { fill: rgba(182, 70, 56, .28); stroke: #d7775f; stroke-width: 8; }
+.mini-boss path { fill: #f2cf76; stroke: #623e36; stroke-width: 4; stroke-linejoin: round; }
 .map-card-footer { padding: 8px 2px 6px; color: #a8b09a; font-size: 7px; letter-spacing: .05em; }
 .map-card-footer span { display: flex; align-items: center; gap: 4px; }
 .legend-player, .legend-place { width: 5px; height: 5px; border-radius: 50%; background: #efe0b2; }
@@ -331,6 +333,39 @@ kbd {
   text-align: center;
 }
 
+.weapon-card, .boss-banner {
+  position: absolute;
+  z-index: 3;
+  top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(229, 214, 167, .35);
+  background: rgba(27, 47, 41, .92);
+  color: #d6c994;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .08em;
+}
+.weapon-card { right: 22px; }
+.weapon-card > span { color: #8f9c8d; font-size: 7px; }
+.weapon-card strong { color: #eee2c2; font-weight: 400; }
+.weapon-card kbd { border-color: #a8955f; color: #e3cb87; }
+.boss-banner {
+  left: 50%;
+  display: grid;
+  width: min(250px, calc(100% - 30px));
+  gap: 6px;
+  transform: translateX(-50%);
+  color: #ecd49a;
+}
+.boss-banner > div:first-child { display: flex; justify-content: space-between; }
+.boss-banner strong { font-size: 8px; font-weight: 400; }
+.boss-banner span { color: #d6bca5; font-size: 8px; }
+.boss-health-track { height: 4px; background: #4c3735; }
+.boss-health-track span { display: block; height: 100%; background: #d66b55; transition: width .18s ease; }
+
 .dialogue-card {
   bottom: 25px;
   left: 50%;
@@ -354,6 +389,54 @@ kbd {
 .dialogue-card p { margin: 13px 0 12px 41px; color: #3e4738; font-family: var(--serif); font-size: 15px; line-height: 1.52; }
 .dialogue-continue { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 0; border: 0; background: transparent; color: #75684e; font-size: 7px; cursor: pointer; }
 .dialogue-continue kbd { border-color: #a78b5c; color: #463b2d; }
+
+.quiz-backdrop {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(12, 25, 22, .74);
+  backdrop-filter: blur(4px);
+}
+.quiz-card {
+  position: relative;
+  inset: auto;
+  width: min(510px, 100%);
+  max-width: none;
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  margin: 0;
+  padding: 24px;
+  border: 1px solid #b49763;
+  background:
+    repeating-linear-gradient(0deg, rgba(93, 69, 41, .025) 0 1px, transparent 1px 4px),
+    #e8d9b8;
+  box-shadow: 5px 6px 0 rgba(5, 14, 11, .35);
+  color: #293b32;
+}
+.quiz-kicker { display: flex; justify-content: space-between; color: #836b43; font-family: var(--mono); font-size: 8px; letter-spacing: .14em; }
+.quiz-card h2 { margin: 17px 0 19px; font-family: var(--serif); font-size: clamp(21px, 3vw, 29px); font-weight: 500; line-height: 1.2; }
+.quiz-choices { display: grid; gap: 8px; }
+.quiz-choices button {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 11px;
+  border: 1px solid #c2a979;
+  background: rgba(255, 248, 227, .55);
+  color: #3e4738;
+  font-family: var(--serif);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.quiz-choices button:hover, .quiz-choices button:focus-visible { border-color: #a14e3d; background: #f2e5c8; }
+.quiz-choices kbd { min-width: 23px; height: 23px; border-color: #a88a5d; }
+.quiz-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #796d54; font-family: var(--mono); font-size: 7px; }
+.quiz-footer button { padding: 7px 9px; border: 1px solid #b49a6d; background: transparent; color: #6e5a3c; font-family: var(--mono); font-size: 7px; cursor: pointer; }
 
 .presentation-backdrop {
   position: fixed;
@@ -541,6 +624,8 @@ kbd {
   .map-card { right: 12px; bottom: 12px; width: 174px; padding: 8px 8px 6px; }
   .minimap { height: 99px; }
   .controls-card { bottom: 12px; left: 12px; gap: 9px; min-height: 47px; padding: 6px 8px; }
+  .weapon-card { top: 13px; right: 12px; padding: 6px 8px; }
+  .boss-banner { top: 13px; }
   .drag-tip { display: none; }
   .coordinate-stamp { display: none; }
   .interact-hint { bottom: 78px; }
@@ -558,12 +643,12 @@ kbd {
   .progress-pill small { display: none; }
   .masthead-actions { gap: 5px; }
   .game-frame { margin: 7px auto; }
-  .map-card { width: 149px; }
+  .map-card { bottom: 74px; width: 149px; }
   .minimap { height: 82px; }
   .map-card-heading { font-size: 7px; }
   .map-card-footer { font-size: 6px; }
-  .controls-card { gap: 7px; }
-  .control-set { gap: 4px; }
+  .controls-card { right: 8px; justify-content: space-around; gap: 4px; }
+  .control-set { gap: 3px; }
   .control-label { font-size: 6px; }
   .control-divider { display: none; }
   .location-meta { gap: 5px; font-size: 8px; }

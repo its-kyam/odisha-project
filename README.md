@@ -1,6 +1,6 @@
 # Odisha: Footpaths & Folklore
 
-A small, self-contained pixel-art exploration game built with Svelte, Vite, JavaScript, HTML Canvas, and original SVG artwork. Wander through Odisha, find ten places, chat with local residents, and shoo away a few mischievous forest wisps.
+A small, self-contained pixel-art exploration game built with Svelte, Vite, JavaScript, HTML Canvas, and original SVG artwork. Wander through Odisha, discover ten places, meet residents whose stories follow the presentation, and challenge a forest guardian after completing the trail quiz.
 
 ## Run locally
 
@@ -23,18 +23,19 @@ pnpm preview
 | W / A / S / D or arrow keys | Walk |
 | Shift | Run |
 | E or Space | Talk / discover a nearby place |
-| J | Swing the bamboo staff |
-| Escape | Pause / return to the pause menu |
+| J | Attack with your equipped weapon |
+| Q | Cycle between the bamboo staff, Sun Chakra, and Conch Pulse |
+| Escape | Pause / leave the quiz |
 | Mouse wheel | Zoom |
 | Click and drag | Pan the map |
 
-The minimap marks your position and discovered places. A small number of forest wisps roam the interior: face one and tap J twice to send it off with a trail charm. Wisps can nip back, but getting caught only returns you to the trailhead. There are no levels, gear trees, or combat quests. The settings menu toggles nearby labels and idle motion and adjusts the map scale.
+The minimap marks your position and discovered places. Meet Malati after visiting all ten places to take a four-question quiz about Odisha's festivals, dance, weaving, and food. Passing reveals the Forest Warden's western grove. Forest wisps and the Warden can be fought with three weapons; getting caught returns you to the trailhead. The settings menu toggles nearby labels and idle motion and adjusts the map scale.
 
 ## Project layout
 
 - `src/game/` — update loop, movement, collision, and rendering
-- `src/game/entities/` — player, roaming wisps, and bamboo-staff combat
-- `src/game/world/` — Odisha boundary, world coordinates, locations, and obstacles
+- `src/game/entities/` — player, roaming enemies, and selectable weapons
+- `src/game/world/` — Odisha boundary, locations, residents, and obstacles
 - `src/game/rendering/` — depth-sorted canvas renderer
 - `src/components/` — UI components (the game interface is in `src/App.svelte`)
 - `public/assets/` — original character sprites, map, and icon SVGs

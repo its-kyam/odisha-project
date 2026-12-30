@@ -54,22 +54,25 @@ export const locations = [
 
 export const pointsOfInterest = locations.map((place) => ({ ...place, ...pointAt(place.lon, place.lat) }))
 
+export const bossArena = pointAt(83.35, 20.25)
+
 export const npcs = [
-  { id: 'weaver', name: 'Madhabi, the weaver', lon: 85.88, lat: 20.43, color: 'rose', presentationSlide: 5, lines: ['Sambalpuri ikat: tie-and-dye weaving from Odisha.', 'Pattachitra painting and handloom traditions carry stories through art.'] },
-  { id: 'fisher', name: 'Bira, the boatman', lon: 85.22, lat: 19.74, color: 'ochre', presentationSlide: 6, lines: ['Pakhala is fermented rice, a cooling everyday meal.', 'Mahaprasad is the sacred food of the Jagannath Temple.'] },
-  { id: 'storyteller', name: 'Dhana, the storyteller', lon: 86.34, lat: 21.92, color: 'indigo', presentationSlide: 7, lines: ['Sacred months mark the rhythm of Odisha’s devotional year.', 'Festivals and rituals bring communities together through the seasons.'] },
-  { id: 'potter', name: 'Gopal, the potter', lon: 85.82, lat: 20.31, color: 'teal', presentationSlide: 6, lines: ['Mahaprasad is shared as part of daily temple customs.', 'Pakhala is fermented rice, a cooling everyday meal.'] },
-  { id: 'guide', name: 'Lata, the hill guide', lon: 84.12, lat: 19.91, color: 'gold', presentationSlide: 4, lines: ['Odissi is a classical dance known for graceful, sculpture-like poses.', 'Gotipua is an acrobatic dance tradition performed by young boys.'] },
+  { id: 'guide', name: 'Ananya, Odisha Storykeeper', lon: 84.5, lat: 21.35, style: 'guide', outfit: '#356b68', trim: '#e2c873', presentationSlide: 2, lines: ['Odisha stretches from the Bay of Bengal to forested hills, with many languages and traditions.', 'The Mahanadi delta, eastern ghats, and long coastline shape very different lives across the state.'] },
+  { id: 'festival', name: 'Dola, Rath Yatra Drummer', lon: 85.45, lat: 19.95, style: 'drummer', outfit: '#a84d3b', trim: '#f0c76c', presentationSlide: 3, lines: ['Rath Yatra fills Puri with music as the great chariots travel through the city.', 'Raja Parba celebrates the earth and the arrival of the monsoon.'] },
+  { id: 'dancer', name: 'Ila, Odissi Dancer', lon: 84.35, lat: 20.35, style: 'dancer', outfit: '#913c5d', trim: '#f0cf82', presentationSlide: 4, lines: ['Odissi tells stories through precise gestures, expressive eyes, and sculpture-like poses.', 'Gotipua dancers perform acrobatic routines that helped shape the Odissi tradition.'] },
+  { id: 'weaver', name: 'Sabitri, Sambalpuri Weaver', lon: 83.78, lat: 21.42, style: 'weaver', outfit: '#466b4c', trim: '#e4b85f', presentationSlide: 5, lines: ['Ikat patterns are formed by tying and dyeing the threads before they are woven.', 'Sambalpuri cloth is known for bold colors and patterns that meet across the loom.'] },
+  { id: 'cook', name: 'Gauri, Temple Kitchen Cook', lon: 85.25, lat: 20.05, style: 'cook', outfit: '#b77a31', trim: '#f4dfae', presentationSlide: 6, lines: ['Pakhala is rice soaked and lightly fermented, often served cool on a hot day.', 'Mahaprasad is prepared in the Jagannath Temple kitchen and shared with visitors.'] },
+  { id: 'calendar', name: 'Malati, Keeper of Sacred Months', lon: 84.25, lat: 20.55, style: 'calendar', outfit: '#56518b', trim: '#d9c57d', quizmaster: true, presentationSlide: 7, lines: ['Rituals and sacred months connect seasonal change with community life.', 'When you have visited every marked place, come back for a short Odisha culture quiz.'] },
 ]
 
-export const npcPoints = npcs.map((person) => ({ ...person, ...pointAt(person.lon, person.lat) }))
+export const npcPoints = npcs.map((person, index) => ({ ...person, phase: index * 1.37, ...pointAt(person.lon, person.lat) }))
 
 export const obstacles = [
   ...pointsOfInterest.map((place) => ({ x: place.x, y: place.y, radius: place.id === 'chilika' ? 0 : 12, id: place.id })),
   ...npcPoints.map((person) => ({ x: person.x, y: person.y, radius: 15, id: person.id })),
-  { ...pointAt(85.92, 20.32), radius: 13, id: 'tree-3' },
-  { ...pointAt(84.18, 19.96), radius: 18, id: 'rock-1' },
-  { ...pointAt(86.31, 21.88), radius: 16, id: 'tree-4' },
+  { ...pointAt(83.62, 20.71), radius: 13, id: 'tree-3' },
+  { ...pointAt(84.02, 20.02), radius: 18, id: 'rock-1' },
+  { ...pointAt(85.12, 21.12), radius: 16, id: 'tree-4' },
 ]
 
 export const startPosition = pointAt(85.68, 20.34)

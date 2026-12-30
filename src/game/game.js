@@ -1,15 +1,22 @@
 import { createPlayer, updatePlayer } from './entities/player.js'
-import { createForestWisps, updateForestWisps } from './entities/enemies.js'
-import { swingBambooStaff } from './entities/weapons.js'
+import { createForestWarden, createForestWisps, updateForestWisps } from './entities/enemies.js'
+import { swingWeapon, WEAPONS } from './entities/weapons.js'
 import { CanvasRenderer } from './rendering/renderer.js'
-import { containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
+import { bossArena, containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
 
 const INTERACT_DISTANCE = 72
 const PLAYER_RADIUS = 9
+const QUIZ_QUESTIONS = [
+  { prompt: 'Which coastal city is famous for the Rath Yatra chariot festival?', choices: ['Puri', 'Sambalpur', 'Koraput'], answer: 0 },
+  { prompt: 'What is the name of Odisha’s classical dance?', choices: ['Garba', 'Odissi', 'Bihu'], answer: 1 },
+  { prompt: 'How are Sambalpuri ikat patterns made?', choices: ['By carving the finished cloth', 'By tying and dyeing threads before weaving', 'By printing with wooden blocks'], answer: 1 },
+  { prompt: 'What is pakhala?', choices: ['A fermented rice dish', 'A woven silk shawl', 'A temple drum'], answer: 0 },
+]
 
 /**
- * @typedef {{speaker:string, text:string, place:string, slide:number}} Dialogue
- * @typedef {{x:number, y:number, latitude:number, longitude:number, nearbyName:string, nearbyRegion:string, nearbyKind:string, discovered:string[], total:number, progress:number, health:number, charms:number, enemiesRemaining:number, combatMessage:string, activeTarget:{type:'person'|'place', name:string}|null, dialogue:Dialogue|null, zoom:number}} GameState
+ * @typedef {{speaker:string, text:string, place:string, slide?:number}} Dialogue
+ * @typedef {{index:number,total:number,prompt:string,choices:string[]}} QuizState
+ * @typedef {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:Dialogue|null,quiz:QuizState|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number}} GameState
  */
 
 function seededRandom() {
@@ -24,7 +31,7 @@ function seededRandom() {
 function getTreePositions(clearings) {
   const random = seededRandom()
   const trees = []
-  for (let attempt = 0; attempt < 5200 && trees.length < 210; attempt++) {
+  for (let attempt = 0; attempt < 6200 && trees.length < 230; attempt++) {
     const x = 170 + random() * 1390
     const y = 140 + random() * 1110
     if (!containsPoint(x, y)) continue
@@ -34,14 +41,33 @@ function getTreePositions(clearings) {
     if (Math.hypot(startPosition.x - x, startPosition.y - y) < 105) continue
     const longitude = 81.3883644 + (x - 180) / 220
     const latitude = 22.5675124 - (y - 140) / 235
-    const inForest = (longitude < 84.5 && latitude < 20.7)
-      || (longitude < 84.7 && latitude > 20.5)
-      || (longitude > 85.6 && latitude > 21.0)
-      || (longitude > 84.8 && longitude < 85.7 && latitude > 20.8)
+    const inForest = (longitude < 84.25 && latitude > 20.1 && latitude < 22.1)
+      || (longitude < 84.9 && latitude < 20.8 && latitude > 18.2)
+      || (longitude > 85.65 && latitude > 21.0)
+      || (longitude > 84.5 && longitude < 85.7 && latitude > 20.9)
     if (!inForest) continue
+    if (Math.hypot(bossArena.x - x, bossArena.y - y) < 100) continue
     trees.push({ x: Math.round(x), y: Math.round(y), kind: trees.length % 2 })
   }
   return trees
+}
+
+/** @param {ReturnType<typeof createForestWisps>} clearings @param {{x:number,y:number,kind:number}[]} trees */
+function getGroundDetails(clearings, trees) {
+  const random = seededRandom()
+  const details = []
+  for (let attempt = 0; attempt < 2400 && details.length < 46; attempt++) {
+    const x = 180 + random() * 1380
+    const y = 145 + random() * 1090
+    if (!containsPoint(x, y)) continue
+    if (trees.some((tree) => Math.hypot(tree.x - x, tree.y - y) < 28)) continue
+    if (pointsOfInterest.some((place) => Math.hypot(place.x - x, place.y - y) < 40)) continue
+    if (npcPoints.some((npc) => Math.hypot(npc.x - x, npc.y - y) < 42)) continue
+    if (clearings.some((enemy) => Math.hypot(enemy.x - x, enemy.y - y) < 38)) continue
+    if (Math.hypot(bossArena.x - x, bossArena.y - y) < 76) continue
+    details.push({ x: Math.round(x), y: Math.round(y), kind: details.length % 3 })
+  }
+  return details
 }
 
 export class OdishaGame {
@@ -54,8 +80,13 @@ export class OdishaGame {
     this.cameraInitialized = false
     this.enemies = createForestWisps()
     this.trees = getTreePositions(this.enemies)
+    this.groundDetails = getGroundDetails(this.enemies, this.trees)
     /** @type {Set<string>} */
     this.discovered = new Set()
+    this.quizOpen = false
+    this.quizQuestionIndex = 0
+    this.bossUnlocked = false
+    this.bossDefeated = false
     this.elapsed = 0
     this.stateClock = 0
     this.dragging = false
@@ -157,7 +188,11 @@ export class OdishaGame {
     const nearby = nearest.distance < 270 ? nearest.place : null
     /** @type {GameState['activeTarget']} */
     let activeTarget = null
-    if (closestNpc.distance < INTERACT_DISTANCE) {
+    const boss = this.enemies.find((enemy) => enemy.isBoss)
+    const bossDistance = boss ? Math.hypot(boss.x - this.player.x, boss.y - this.player.y) : Infinity
+    if (boss && boss.health > 0 && bossDistance < INTERACT_DISTANCE) {
+      activeTarget = { type: 'boss', name: 'Forest Warden' }
+    } else if (closestNpc.distance < INTERACT_DISTANCE) {
       activeTarget = { type: 'person', name: closestNpc.npc.name }
     } else if (nearest.distance < INTERACT_DISTANCE) {
       activeTarget = { type: 'place', name: nearest.place.name }
@@ -175,10 +210,23 @@ export class OdishaGame {
       progress: Math.round((this.discovered.size / pointsOfInterest.length) * 100),
       health: this.health,
       charms: this.charms,
-      enemiesRemaining: this.enemies.filter((enemy) => enemy.health > 0).length,
+      enemiesRemaining: this.enemies.filter((enemy) => !enemy.isBoss && enemy.health > 0).length,
       combatMessage: this.combatMessageTimer > 0 ? this.combatMessage : '',
       activeTarget,
       dialogue,
+      quiz: this.quizOpen ? {
+        index: this.quizQuestionIndex,
+        total: QUIZ_QUESTIONS.length,
+        prompt: QUIZ_QUESTIONS[this.quizQuestionIndex].prompt,
+        choices: QUIZ_QUESTIONS[this.quizQuestionIndex].choices,
+      } : null,
+      weaponName: WEAPONS.find((weapon) => weapon.id === this.player.weaponId)?.name ?? WEAPONS[0].name,
+      bossUnlocked: this.bossUnlocked,
+      bossDefeated: this.bossDefeated,
+      bossHealth: boss?.health ?? 0,
+      bossMaxHealth: boss?.maxHealth ?? 0,
+      bossX: bossArena.x,
+      bossY: bossArena.y,
       zoom: this.camera.zoom,
     }
     this.lastState = nextState
@@ -187,15 +235,23 @@ export class OdishaGame {
 
   /** Swing the bamboo staff in the direction the traveler faces. */
   attack() {
-    if (this.lastState?.dialogue) return
-    const hit = swingBambooStaff(this.player, this.enemies)
+    if (this.lastState?.dialogue || this.quizOpen) return
+    const hit = swingWeapon(this.player, this.enemies, this.player.weaponId)
     if (!hit) {
       this.render()
       return
     }
     if (hit.health <= 0) {
-      this.charms += 1
-      this.combatMessage = 'A forest wisp fades. A little trail charm is yours.'
+      if (hit.isBoss) {
+        this.bossDefeated = true
+        this.charms += 5
+        this.combatMessage = 'The Forest Warden bows. Five trail charms are yours.'
+      } else {
+        this.charms += 1
+        this.combatMessage = 'A forest wisp fades. A little trail charm is yours.'
+      }
+    } else if (hit.isBoss) {
+      this.combatMessage = 'The Forest Warden reels from your strike.'
     } else {
       this.combatMessage = 'A forest wisp scatters into the leaves.'
     }
@@ -207,7 +263,11 @@ export class OdishaGame {
     if (this.damageCooldown > 0) return
     this.health -= 1
     this.damageCooldown = 1.05
-    this.combatMessage = this.health > 0 ? 'The wisp nips at your heels. Give it some space.' : 'You catch your breath back at the trailhead.'
+    const boss = this.enemies.find((enemy) => enemy.isBoss && enemy.health > 0)
+    const nearBoss = boss && Math.hypot(boss.x - this.player.x, boss.y - this.player.y) < 55
+    this.combatMessage = this.health > 0
+      ? nearBoss ? 'The Forest Warden strikes! Dodge away, then counter.' : 'A forest wisp nips at your heels. Give it some space.'
+      : 'You catch your breath back at the trailhead.'
     this.combatMessageTimer = 2.6
     if (this.health <= 0) {
       this.player.x = startPosition.x
@@ -223,6 +283,30 @@ export class OdishaGame {
       .map((person) => ({ person, distance: Math.hypot(person.x - this.player.x, person.y - this.player.y) }))
       .reduce((best, current) => current.distance < best.distance ? current : best)
     if (nearestNpc.distance < INTERACT_DISTANCE) {
+      if (nearestNpc.person.quizmaster) {
+        if (this.discovered.size < locations.length) {
+          const remaining = locations.length - this.discovered.size
+          this.publishState({
+            speaker: nearestNpc.person.name,
+            text: `I have a four-question culture quiz for you. First explore all ${locations.length} marked places; ${remaining} ${remaining === 1 ? 'place remains' : 'places remain'}.`,
+            place: 'The trail quiz',
+          })
+          return
+        }
+        if (this.bossUnlocked) {
+          this.publishState({
+            speaker: nearestNpc.person.name,
+            text: this.bossDefeated
+              ? 'You have honored every story on the trail. The Forest Warden remembers your courage.'
+              : 'You passed the quiz. The Forest Warden waits in the western grove; take a weapon and meet the challenge.',
+            place: 'The trail quiz',
+          })
+          return
+        }
+        this.quizOpen = true
+        this.publishState(null)
+        return
+      }
       const line = nearestNpc.person.lines[Math.floor(this.elapsed / 5) % nearestNpc.person.lines.length]
       this.publishState({
         speaker: nearestNpc.person.name,
@@ -247,6 +331,48 @@ export class OdishaGame {
         slide: place.presentationSlide,
       })
     }
+  }
+
+  /** @param {number} answerIndex */
+  answerQuiz(answerIndex) {
+    if (!this.quizOpen) return
+    const question = QUIZ_QUESTIONS[this.quizQuestionIndex]
+    if (answerIndex !== question.answer) {
+      this.quizQuestionIndex = 0
+      this.combatMessage = 'Not quite. The quiz starts again—think of the stories you explored.'
+      this.combatMessageTimer = 3.4
+      this.publishState(null)
+      return
+    }
+
+    this.quizQuestionIndex += 1
+    if (this.quizQuestionIndex === QUIZ_QUESTIONS.length) {
+      this.quizOpen = false
+      this.bossUnlocked = true
+      this.enemies.push(createForestWarden(bossArena))
+      this.combatMessage = 'Quiz complete! The Forest Warden has appeared in the western grove.'
+      this.combatMessageTimer = 5
+    } else {
+      this.combatMessage = 'Correct. Keep going!'
+      this.combatMessageTimer = 1.8
+    }
+    this.publishState(null)
+  }
+
+  closeQuiz() {
+    if (!this.quizOpen) return
+    this.quizOpen = false
+    this.publishState(null)
+  }
+
+  cycleWeapon() {
+    if (this.lastState?.dialogue || this.quizOpen) return
+    const currentIndex = WEAPONS.findIndex((weapon) => weapon.id === this.player.weaponId)
+    const next = WEAPONS[(currentIndex + 1) % WEAPONS.length]
+    this.player.weaponId = next.id
+    this.combatMessage = `${next.name} ready.`
+    this.combatMessageTimer = 1.8
+    this.publishState()
   }
 
   /** @param {string} placeId */

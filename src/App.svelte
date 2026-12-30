@@ -15,7 +15,7 @@
   /** @type {DiscoveryAudio | undefined} */
   let discoveryAudio
   let menu = $state('')
-  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide:number}|null,zoom:number}} */
+  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide?:number}|null,quiz:{index:number,total:number,prompt:string,choices:string[]}|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number}} */
   let gameState = $state({
     x: 0,
     y: 0,
@@ -33,6 +33,14 @@
     combatMessage: '',
     activeTarget: null,
     dialogue: null,
+    quiz: null,
+    weaponName: 'Bamboo Staff',
+    bossUnlocked: false,
+    bossDefeated: false,
+    bossHealth: 0,
+    bossMaxHealth: 0,
+    bossX: 0,
+    bossY: 0,
     zoom: 0.92,
   })
   /** @type {{x:number,y:number}|null} */
@@ -70,6 +78,10 @@
         closePresentation()
         return
       }
+      if (gameState.quiz) {
+        game?.closeQuiz()
+        return
+      }
       if (menu === 'settings') menu = 'pause'
       else menu = menu ? '' : 'pause'
       pressed.clear()
@@ -83,6 +95,10 @@
       }
       return
     }
+    if (gameState.quiz) {
+      if (['1', '2', '3'].includes(key) && !event.repeat) game?.answerQuiz(Number(key) - 1)
+      return
+    }
     if (key === 'e' || key === ' ') {
       if (event.repeat || menu) return
       if (gameState.dialogue) game?.dismissDialogue()
@@ -91,6 +107,10 @@
     }
     if (key === 'j') {
       if (!event.repeat && !menu && !gameState.dialogue) game?.attack()
+      return
+    }
+    if (key === 'q') {
+      if (!event.repeat && !menu && !gameState.dialogue) game?.cycleWeapon()
       return
     }
     pressed.add(key)
@@ -114,7 +134,7 @@
       down: read('down'),
       right: read('right'),
       run: pressed.has('shift'),
-      paused: Boolean(menu || gameState.dialogue || activeSlide),
+      paused: Boolean(menu || gameState.dialogue || gameState.quiz || activeSlide),
     }
   }
 
@@ -190,7 +210,7 @@
     discoveryAudio = new DiscoveryAudio()
     const activeGame = new OdishaGame(canvas, (nextState) => {
       gameState = nextState
-      if (nextState.dialogue) {
+      if (nextState.dialogue?.slide) {
         showPresentationSlide(nextState.dialogue.slide, nextState.dialogue.speaker)
         activeGame.dismissDialogue()
       }
@@ -318,13 +338,28 @@
       </div>
       <div class="control-set"><kbd class="wide-key">SHIFT</kbd><span class="control-label">RUN</span></div>
       <div class="control-set"><kbd class="wide-key">E</kbd><span class="control-label">EXPLORE</span></div>
-      <div class="control-set"><kbd class="wide-key">J</kbd><span class="control-label">STAFF</span></div>
+      <div class="control-set"><kbd class="wide-key">J</kbd><span class="control-label">STRIKE</span></div>
+      <div class="control-set"><kbd class="wide-key">Q</kbd><span class="control-label">WEAPON</span></div>
       <div class="control-divider"></div>
       <span class="drag-tip"><span class="mouse-glyph" aria-hidden="true"></span> DRAG TO ROAM · SCROLL TO ZOOM</span>
     </div>
 
+    <div class="weapon-card" aria-live="polite">
+      <span>IN HAND</span><strong>{gameState.weaponName}</strong><kbd>Q</kbd>
+    </div>
+
+    {#if gameState.bossUnlocked && !gameState.bossDefeated}
+      <div class="boss-banner" aria-label={`Forest Warden health ${gameState.bossHealth} of ${gameState.bossMaxHealth}`}>
+        <div><strong>FOREST WARDEN</strong><span>{gameState.bossHealth}/{gameState.bossMaxHealth}</span></div>
+        <div class="boss-health-track"><span style={`width:${(gameState.bossHealth / gameState.bossMaxHealth) * 100}%`}></span></div>
+      </div>
+    {/if}
+
     {#if gameState.activeTarget && !menu && !gameState.dialogue}
-      <div class="interact-hint"><kbd>E</kbd><span>{gameState.activeTarget.type === 'person' ? 'TALK TO' : 'DISCOVER'} <b>{gameState.activeTarget.name}</b></span></div>
+      <div class="interact-hint">
+        <kbd>{gameState.activeTarget.type === 'boss' ? 'J' : 'E'}</kbd>
+        <span>{gameState.activeTarget.type === 'person' ? 'TALK TO' : gameState.activeTarget.type === 'boss' ? 'FIGHT' : 'DISCOVER'} <b>{gameState.activeTarget.name}</b></span>
+      </div>
     {/if}
 
     {#if gameState.combatMessage && !menu}
@@ -343,6 +378,24 @@
         <p>{gameState.dialogue.text}</p>
         <button class="dialogue-continue" onclick={() => game?.dismissDialogue()}><kbd>E</kbd> OR CLICK TO CONTINUE</button>
       </section>
+    {/if}
+
+    {#if gameState.quiz}
+      <div class="quiz-backdrop">
+        <dialog open class="quiz-card" aria-modal="true" aria-labelledby="quiz-title">
+          <div class="quiz-kicker"><span>THE TRAIL QUIZ</span><span>{gameState.quiz.index + 1} / {gameState.quiz.total}</span></div>
+          <h2 id="quiz-title">{gameState.quiz.prompt}</h2>
+          <div class="quiz-choices">
+            {#each gameState.quiz.choices as choice, index}
+              <button onclick={() => game?.answerQuiz(index)}><kbd>{index + 1}</kbd>{choice}</button>
+            {/each}
+          </div>
+          <div class="quiz-footer">
+            <span>Answer all four to open the western grove.</span>
+            <button onclick={() => game?.closeQuiz()}>LEAVE QUIZ</button>
+          </div>
+        </dialog>
+      </div>
     {/if}
 
     {#if activeSlide}

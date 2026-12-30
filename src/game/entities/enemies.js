@@ -1,9 +1,9 @@
 import { containsPoint, pointAt } from '../world/world.js'
 
 const clearings = [
-  pointAt(86.1, 21.6),
+  pointAt(86.0, 21.45),
   pointAt(84.65, 21.25),
-  pointAt(83.35, 20.25),
+  pointAt(83.65, 20.75),
   pointAt(84.05, 19.55),
   pointAt(82.95, 18.55),
 ]
@@ -20,11 +20,33 @@ export function createForestWisps() {
       phase: index * 1.72,
       time: 0,
       health: 2,
+      maxHealth: 2,
+      isBoss: false,
       hitFlash: 0,
       attackCooldown: 0,
       knockbackX: 0,
       knockbackY: 0,
     }))
+}
+
+/** @param {{x:number,y:number}} position */
+export function createForestWarden(position) {
+  return {
+    id: 'forest-warden',
+    x: position.x,
+    y: position.y,
+    homeX: position.x,
+    homeY: position.y,
+    phase: 0,
+    time: 0,
+    health: 14,
+    maxHealth: 14,
+    isBoss: true,
+    hitFlash: 0,
+    attackCooldown: 0,
+    knockbackX: 0,
+    knockbackY: 0,
+  }
 }
 
 /**
@@ -62,7 +84,9 @@ export function updateForestWisps(enemies, player, delta, canMove, onTouch) {
       const goalDy = goalY - enemy.y
       const goalDistance = Math.hypot(goalDx, goalDy)
       if (goalDistance > 1) {
-        const speed = distance < 158 ? 42 : 13
+        const speed = enemy.isBoss
+          ? distance < 230 ? 33 : 9
+          : distance < 158 ? 42 : 13
         const moveX = (goalDx / goalDistance) * Math.min(goalDistance, speed * delta)
         const moveY = (goalDy / goalDistance) * Math.min(goalDistance, speed * delta)
         if (canMove(enemy.x + moveX, enemy.y)) enemy.x += moveX
@@ -70,8 +94,8 @@ export function updateForestWisps(enemies, player, delta, canMove, onTouch) {
       }
     }
 
-    if (Math.hypot(enemy.x - player.x, enemy.y - player.y) < 27 && enemy.attackCooldown === 0) {
-      enemy.attackCooldown = 0.9
+    if (Math.hypot(enemy.x - player.x, enemy.y - player.y) < (enemy.isBoss ? 39 : 27) && enemy.attackCooldown === 0) {
+      enemy.attackCooldown = enemy.isBoss ? 1.15 : 0.9
       onTouch()
     }
   }

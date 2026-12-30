@@ -1,5 +1,5 @@
 <script>
-  /** @type {{state:{x:number, y:number, discovered:string[], total:number, progress:number}, spots:{id:string, name:string, x:number, y:number}[], path:string, onSelect:(placeId:string)=>void}} */
+  /** @type {{state:{x:number,y:number,discovered:string[],total:number,progress:number,bossUnlocked:boolean,bossDefeated:boolean,bossX:number,bossY:number},spots:{id:string,name:string,x:number,y:number}[],path:string,onSelect:(placeId:string)=>void}} */
   let { state, spots, path, onSelect } = $props()
 
   /** @param {KeyboardEvent} event @param {string} placeId */
@@ -40,6 +40,12 @@
       {/each}
     </g>
     <path class="mini-outline" d={path} />
+    {#if state.bossUnlocked && !state.bossDefeated}
+      <g class="mini-boss" aria-label="Forest Warden arena">
+        <circle cx={state.bossX} cy={state.bossY} r="31" />
+        <path d={`M${state.bossX} ${state.bossY - 18}l5 13 14 1-11 9 4 14-12-8-12 8 4-14-11-9 14-1z`} />
+      </g>
+    {/if}
     <circle class="player-halo" cx={state.x} cy={state.y} r="23" />
     <circle class="player-dot" cx={state.x} cy={state.y} r="10" />
   </svg>

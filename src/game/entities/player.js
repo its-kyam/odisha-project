@@ -1,7 +1,7 @@
 const DIRECTIONS = { down: 0, left: 3, right: 2, up: 1 }
 
 /**
- * @typedef {{x: number, y: number, direction: 'down'|'left'|'right'|'up', frame: number, moving: boolean, walkClock: number, speed: number, runSpeed: number, attackTimer:number, attackCooldown:number}} Player
+ * @typedef {{x: number, y: number, direction: 'down'|'left'|'right'|'up', frame: number, moving: boolean, walkClock: number, speed: number, runSpeed: number, attackTimer:number, attackCooldown:number, weaponId:string}} Player
  * @typedef {{up?: boolean, down?: boolean, left?: boolean, right?: boolean, run?: boolean}} MovementInput
  */
 
@@ -18,6 +18,7 @@ export function createPlayer(position) {
     runSpeed: 218,
     attackTimer: 0,
     attackCooldown: 0,
+    weaponId: 'staff',
   }
 }
 
