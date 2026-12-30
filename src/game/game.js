@@ -1,0 +1,275 @@
+import { createPlayer, updatePlayer } from './entities/player.js'
+import { createForestWisps, updateForestWisps } from './entities/enemies.js'
+import { swingBambooStaff } from './entities/weapons.js'
+import { CanvasRenderer } from './rendering/renderer.js'
+import { containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
+
+const INTERACT_DISTANCE = 72
+const PLAYER_RADIUS = 9
+
+/**
+ * @typedef {{speaker:string, text:string, place:string}} Dialogue
+ * @typedef {{x:number, y:number, latitude:number, longitude:number, nearbyName:string, nearbyRegion:string, nearbyKind:string, discovered:string[], total:number, progress:number, health:number, charms:number, enemiesRemaining:number, combatMessage:string, activeTarget:{type:'person'|'place', name:string}|null, dialogue:Dialogue|null, zoom:number}} GameState
+ */
+
+function seededRandom() {
+  let seed = 48271
+  return () => {
+    seed = (seed * 48271) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+}
+
+/** @param {ReturnType<typeof createForestWisps>} clearings */
+function getTreePositions(clearings) {
+  const random = seededRandom()
+  const trees = []
+  for (let attempt = 0; attempt < 5200 && trees.length < 210; attempt++) {
+    const x = 170 + random() * 1390
+    const y = 140 + random() * 1110
+    if (!containsPoint(x, y)) continue
+    if (pointsOfInterest.some((place) => Math.hypot(place.x - x, place.y - y) < 110)) continue
+    if (npcPoints.some((npc) => Math.hypot(npc.x - x, npc.y - y) < 45)) continue
+    if (clearings.some((enemy) => Math.hypot(enemy.x - x, enemy.y - y) < 76)) continue
+    if (Math.hypot(startPosition.x - x, startPosition.y - y) < 105) continue
+    const longitude = 81.3883644 + (x - 180) / 220
+    const latitude = 22.5675124 - (y - 140) / 235
+    const inForest = (longitude < 84.5 && latitude < 20.7)
+      || (longitude < 84.7 && latitude > 20.5)
+      || (longitude > 85.6 && latitude > 21.0)
+      || (longitude > 84.8 && longitude < 85.7 && latitude > 20.8)
+    if (!inForest) continue
+    trees.push({ x: Math.round(x), y: Math.round(y), kind: trees.length % 2 })
+  }
+  return trees
+}
+
+export class OdishaGame {
+  /** @param {HTMLCanvasElement} canvas @param {(state:GameState) => void} onState */
+  constructor(canvas, onState) {
+    this.renderer = new CanvasRenderer(canvas)
+    this.onState = onState
+    this.player = createPlayer(startPosition)
+    this.camera = { x: 0, y: 0, zoom: 0.92 }
+    this.cameraInitialized = false
+    this.enemies = createForestWisps()
+    this.trees = getTreePositions(this.enemies)
+    /** @type {Set<string>} */
+    this.discovered = new Set()
+    this.elapsed = 0
+    this.stateClock = 0
+    this.dragging = false
+    this.settings = { labels: true, calmMotion: false }
+    /** @type {GameState|null} */
+    this.lastState = null
+    this.panHold = false
+    this.width = 1
+    this.height = 1
+    this.health = 3
+    this.charms = 0
+    this.combatMessage = ''
+    this.combatMessageTimer = 0
+    this.damageCooldown = 0
+    this.publishState()
+  }
+
+  /** @param {number} width @param {number} height @param {number} [pixelRatio] */
+  resize(width, height, pixelRatio = 1) {
+    this.width = Math.max(1, width)
+    this.height = Math.max(1, height)
+    this.renderer.resize(this.width, this.height, pixelRatio)
+    if (!this.cameraInitialized) {
+      this.camera.x = Math.max(0, this.player.x - this.width / (2 * this.camera.zoom))
+      this.camera.y = Math.max(0, this.player.y - this.height / (2 * this.camera.zoom))
+      this.cameraInitialized = true
+    }
+    this.render()
+  }
+
+  /** @param {number} x @param {number} y */
+  canMove(x, y) {
+    const points = [
+      [x, y],
+      [x - PLAYER_RADIUS, y],
+      [x + PLAYER_RADIUS, y],
+      [x, y - PLAYER_RADIUS],
+      [x, y + PLAYER_RADIUS],
+      [x - 6, y - 6],
+      [x + 6, y - 6],
+      [x - 6, y + 6],
+      [x + 6, y + 6],
+    ]
+    if (points.some(([px, py]) => !containsPoint(px, py))) return false
+    return !this.trees.some((tree) => Math.hypot(tree.x - x, tree.y - y) < 18)
+      && !obstacles.some((obstacle) => obstacle.radius > 0 && Math.hypot(obstacle.x - x, obstacle.y - y) < obstacle.radius + PLAYER_RADIUS)
+  }
+
+  /** @param {number} x @param {number} y */
+  canEnemyMove(x, y) {
+    return containsPoint(x, y)
+      && !this.trees.some((tree) => Math.hypot(tree.x - x, tree.y - y) < 19)
+      && !obstacles.some((obstacle) => obstacle.radius > 0 && Math.hypot(obstacle.x - x, obstacle.y - y) < obstacle.radius + 7)
+  }
+
+  /** @param {number} delta @param {import('./entities/player.js').MovementInput & {paused?:boolean}} input */
+  update(delta, input) {
+    const dt = Math.min(delta, 0.05)
+    this.elapsed += dt
+    this.damageCooldown = Math.max(0, this.damageCooldown - dt)
+    this.combatMessageTimer = Math.max(0, this.combatMessageTimer - dt)
+    if (input && !input.paused) updatePlayer(this.player, input, dt, (x, y) => this.canMove(x, y))
+    if (!input?.paused) {
+      updateForestWisps(this.enemies, this.player, dt, (x, y) => this.canEnemyMove(x, y), () => this.receiveWispTouch())
+    }
+    const halfWidth = this.width / (2 * this.camera.zoom)
+    const halfHeight = this.height / (2 * this.camera.zoom)
+    const targetX = this.player.x - halfWidth
+    const targetY = this.player.y - halfHeight
+    if (this.player.moving) this.panHold = false
+    if (!this.panHold && this.player.moving) {
+      this.camera.x += (targetX - this.camera.x) * Math.min(1, dt * 7)
+      this.camera.y += (targetY - this.camera.y) * Math.min(1, dt * 7)
+    }
+    this.camera.x = Math.max(0, Math.min(worldSize.width - halfWidth * 2, this.camera.x))
+    this.camera.y = Math.max(0, Math.min(worldSize.height - halfHeight * 2, this.camera.y))
+
+    for (const place of pointsOfInterest) {
+      if (!this.discovered.has(place.id) && Math.hypot(this.player.x - place.x, this.player.y - place.y) < 92) {
+        this.discovered.add(place.id)
+      }
+    }
+    this.stateClock += dt
+    if (this.stateClock > 0.16) {
+      this.stateClock = 0
+      this.publishState()
+    }
+    this.render()
+  }
+
+  /** @param {Dialogue|null} [dialogue] */
+  publishState(dialogue = this.lastState?.dialogue ?? null) {
+    const nearest = [...pointsOfInterest]
+      .map((place) => ({ place, distance: Math.hypot(place.x - this.player.x, place.y - this.player.y) }))
+      .reduce((best, current) => current.distance < best.distance ? current : best)
+    const closestNpc = [...npcPoints]
+      .map((npc) => ({ npc, distance: Math.hypot(npc.x - this.player.x, npc.y - this.player.y) }))
+      .reduce((best, current) => current.distance < best.distance ? current : best)
+    const nearby = nearest.distance < 270 ? nearest.place : null
+    /** @type {GameState['activeTarget']} */
+    let activeTarget = null
+    if (closestNpc.distance < INTERACT_DISTANCE) {
+      activeTarget = { type: 'person', name: closestNpc.npc.name }
+    } else if (nearest.distance < INTERACT_DISTANCE) {
+      activeTarget = { type: 'place', name: nearest.place.name }
+    }
+    const position = coordinatesAt(this.player.x, this.player.y)
+    const nextState = {
+      x: this.player.x,
+      y: this.player.y,
+      ...position,
+      nearbyName: nearby?.name ?? 'Odisha',
+      nearbyRegion: nearby?.region ?? 'Open country',
+      nearbyKind: nearby?.kind ?? 'Eastern India',
+      discovered: [...this.discovered],
+      total: pointsOfInterest.length,
+      progress: Math.round((this.discovered.size / pointsOfInterest.length) * 100),
+      health: this.health,
+      charms: this.charms,
+      enemiesRemaining: this.enemies.filter((enemy) => enemy.health > 0).length,
+      combatMessage: this.combatMessageTimer > 0 ? this.combatMessage : '',
+      activeTarget,
+      dialogue,
+      zoom: this.camera.zoom,
+    }
+    this.lastState = nextState
+    this.onState(nextState)
+  }
+
+  /** Swing the bamboo staff in the direction the traveler faces. */
+  attack() {
+    if (this.lastState?.dialogue) return
+    const hit = swingBambooStaff(this.player, this.enemies)
+    if (!hit) {
+      this.render()
+      return
+    }
+    if (hit.health <= 0) {
+      this.charms += 1
+      this.combatMessage = 'A forest wisp fades. A little trail charm is yours.'
+    } else {
+      this.combatMessage = 'A forest wisp scatters into the leaves.'
+    }
+    this.combatMessageTimer = 2.6
+    this.publishState()
+  }
+
+  receiveWispTouch() {
+    if (this.damageCooldown > 0) return
+    this.health -= 1
+    this.damageCooldown = 1.05
+    this.combatMessage = this.health > 0 ? 'The wisp nips at your heels. Give it some space.' : 'You catch your breath back at the trailhead.'
+    this.combatMessageTimer = 2.6
+    if (this.health <= 0) {
+      this.player.x = startPosition.x
+      this.player.y = startPosition.y
+      this.health = 3
+    }
+    this.publishState()
+  }
+
+  /** Open the closest nearby person or landmark. */
+  interact() {
+    const nearestNpc = npcPoints
+      .map((person) => ({ person, distance: Math.hypot(person.x - this.player.x, person.y - this.player.y) }))
+      .reduce((best, current) => current.distance < best.distance ? current : best)
+    if (nearestNpc.distance < INTERACT_DISTANCE) {
+      const line = nearestNpc.person.lines[Math.floor(this.elapsed / 5) % nearestNpc.person.lines.length]
+      this.publishState({ speaker: nearestNpc.person.name, text: line, place: 'A local story' })
+      return
+    }
+    const nearestPlace = pointsOfInterest
+      .map((spot) => ({ spot, distance: Math.hypot(spot.x - this.player.x, spot.y - this.player.y) }))
+      .reduce((best, current) => current.distance < best.distance ? current : best)
+    if (nearestPlace.distance < INTERACT_DISTANCE) {
+      const place = nearestPlace.spot
+      this.discovered.add(place.id)
+      const info = locations.find((item) => item.id === place.id)
+      if (!info) return
+      this.publishState({ speaker: place.name, text: info.description, place: `${place.kind} · ${place.region}` })
+    }
+  }
+
+  dismissDialogue() {
+    this.publishState(null)
+  }
+
+  /** @param {number} zoom @param {number} [anchorX] @param {number} [anchorY] */
+  setZoom(zoom, anchorX = this.width / 2, anchorY = this.height / 2) {
+    const old = this.camera.zoom
+    const next = Math.max(0.5, Math.min(1.55, zoom))
+    const worldX = this.camera.x + anchorX / old
+    const worldY = this.camera.y + anchorY / old
+    this.camera.zoom = next
+    this.camera.x = worldX - anchorX / next
+    this.camera.y = worldY - anchorY / next
+    this.camera.x = Math.max(0, Math.min(worldSize.width - this.width / next, this.camera.x))
+    this.camera.y = Math.max(0, Math.min(worldSize.height - this.height / next, this.camera.y))
+    this.publishState()
+    this.render()
+  }
+
+  /** @param {number} screenDx @param {number} screenDy */
+  panBy(screenDx, screenDy) {
+    this.panHold = true
+    this.camera.x -= screenDx / this.camera.zoom
+    this.camera.y -= screenDy / this.camera.zoom
+    this.camera.x = Math.max(0, Math.min(worldSize.width - this.width / this.camera.zoom, this.camera.x))
+    this.camera.y = Math.max(0, Math.min(worldSize.height - this.height / this.camera.zoom, this.camera.y))
+    this.render()
+  }
+
+  /** Render the map and entities to the game canvas. */
+  render() {
+    if (this.width > 0 && this.height > 0) this.renderer.render(this)
+  }
+}

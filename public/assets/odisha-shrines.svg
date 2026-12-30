@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="80" viewBox="0 0 192 80" shape-rendering="crispEdges">
+  <title>Kalinga temple, village shrine, and Konark wheel pixel sprites</title>
+  <g>
+    <ellipse cx="32" cy="73" rx="30" ry="4" fill="#273f33" opacity=".43"/>
+    <path fill="#71503a" d="M3 61h58v8H3z"/>
+    <path fill="#997148" d="M6 57h52v4H6z"/>
+    <path fill="#684b39" d="M7 50h29v8H7z"/>
+    <path fill="#bf9559" d="M8 42h27v9H8zm30 2h19v7H38z"/>
+    <path fill="#cba968" d="M11 33h22v10H11zm4-8h16v9H15zm3-8h10v9H18zm3-7h5v8h-5z"/>
+    <path fill="#d9bd7c" d="M24 4h3v5h-3zm-6 15h10v2H18zm-4 9h17v2H14zm-4 9h24v2H10z"/>
+    <path fill="#75513b" d="M8 47h27v3H8zm3-8h23v3H11zm4-8h18v3H15zm4-8h11v3H19z"/>
+    <path fill="#d1ad68" d="M39 39h16v6H39zm-3-5h20v5H36zm-3-5h25v5H33zm-2-4h29v5H31z"/>
+    <path fill="#73513b" d="M39 45h3v12h-3zm8 0h3v12h-3z"/>
+    <path fill="#4b392e" d="M19 48h7v10h-7z"/>
+    <path fill="#ecd28d" d="M13 37h2v5h-2zm10-9h2v6h-2zm14 5h2v3h-2zM5 63h54v2H5z"/>
+    <path fill="#986b49" d="M8 56h27v2H8zm0-4h27v2H8z"/>
+    <path fill="#d6b979" d="M8 44h3v2H8zm24-8h3v2h-3zM23 13h2v4h-2z"/>
+  </g>
+  <g transform="translate(64)">
+    <ellipse cx="32" cy="73" rx="29" ry="4" fill="#273f33" opacity=".42"/>
+    <path fill="#745744" d="M7 45h50v24H7z"/>
+    <path fill="#cead6c" d="M11 41h42v5H11z"/>
+    <path fill="#9f674b" d="M4 37h56v6H4z"/>
+    <path fill="#b78357" d="M11 30h42v8H11z"/>
+    <path fill="#d0aa68" d="M16 24h32v8H16z"/>
+    <path fill="#d7b778" d="M21 18h22v7H21z"/>
+    <path fill="#e0c587" d="M27 13h10v7H27z"/>
+    <path fill="#674a3a" d="M11 37h42v3H11zM16 30h32v3H16zM21 24h22v3H21z"/>
+    <path fill="#49392e" d="M26 54h12v15H26z"/>
+    <path fill="#e8cf91" d="M13 48h5v6h-5zm37 0h4v6h-4z"/>
+    <path fill="#be754a" d="M10 45h4v24h-4z"/>
+  </g>
+  <g transform="translate(128)">
+    <ellipse cx="32" cy="73" rx="30" ry="4" fill="#273f33" opacity=".43"/>
+    <path fill="#674535" d="M3 61h59v8H3z"/>
+    <path fill="#b9774c" d="M7 55h52v7H7zm6-8h40v8H13z"/>
+    <path fill="#d39756" d="M13 38h40v10H13zm6-8h28v9H19z"/>
+    <path fill="#e3b46b" d="M23 20h19v12H23zm5-8h9v13h-9z"/>
+    <path fill="#f0cc7b" d="M31 5h3v7h-3z"/>
+    <path fill="#804e38" d="M12 45h43v3H12zm6-8h32v3H18zm5-8h22v3H23z"/>
+    <path fill="#49382f" d="M19 55h6v14h-6zm29 0h6v14h-6z"/>
+    <circle cx="32" cy="52" r="17" fill="#75513b"/>
+    <circle cx="32" cy="52" r="14" fill="#d7b574"/>
+    <circle cx="32" cy="52" r="11" fill="#79553b"/>
+    <circle cx="32" cy="52" r="7" fill="#d9b976"/>
+    <circle cx="32" cy="52" r="3" fill="#654438"/>
+    <path d="M32 38v28M18 52h28M22 42l20 20m0-20L22 62" stroke="#594431" stroke-width="2"/>
+    <path fill="#a96e49" d="M17 52h3v2h-3zm27 0h3v2h-3zm-13-13h2v3h-2zm0 23h2v3h-2z"/>
+    <path fill="#eed08b" d="M30 4h4v3h-4zm-9 17h3v3h-3zm18 0h3v3h-3z"/>
+  </g>
+</svg>

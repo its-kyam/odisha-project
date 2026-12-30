@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="48" viewBox="0 0 128 48" shape-rendering="crispEdges">
+  <title>Two-frame forest wisp animation</title>
+  <g>
+    <ellipse cx="32" cy="44" rx="21" ry="3" fill="#263a34" opacity=".4"/>
+    <path fill="#3f4d4b" d="M18 38v-8h-5v-9h5v-8h6V8h7V4h7v5h7v7h5v9h-4v7h-5v7h-7v-3h-6v3h-6v-3z"/>
+    <path fill="#637166" d="M19 29v-8h6v-8h8V8h6v8h7v8h4v7h-7v6h-6v-4h-7v4h-6v-5h-5z"/>
+    <path fill="#88916e" d="M27 17h4v-5h5v6h6v5h4v5h-6v5h-5v-4h-5v3h-5v-6h-4v-5h6z"/>
+    <path fill="#d3a75e" d="M27 21h4v4h-4zm10 0h4v4h-4z"/>
+    <path fill="#382f2e" d="M28 22h2v3h-2zm10 0h2v3h-2z"/>
+    <path fill="#d07a59" d="M31 28h7v2h-7z"/>
+    <path fill="#56645a" d="M22 37h5v4h-5zm17 0h5v4h-5z"/>
+    <path fill="#c2a36a" d="M19 28h3v3h-3zm26 2h3v3h-3z"/>
+  </g>
+  <g transform="translate(64)">
+    <ellipse cx="32" cy="44" rx="21" ry="3" fill="#263a34" opacity=".4"/>
+    <path fill="#3f4d4b" d="M18 37v-8h-5v-8h5v-9h7V7h8v-3h7v7h6v8h5v10h-5v8h-7v-3h-5v3h-7v-4h-7z"/>
+    <path fill="#637166" d="M19 29v-8h5v-8h8V8h6v8h7v8h5v7h-8v6h-5v-4h-6v4h-6v-4h-5z"/>
+    <path fill="#88916e" d="M26 18h5v-6h5v7h6v6h4v5h-6v5h-6v-4h-5v3h-5v-6h-4v-5h6z"/>
+    <path fill="#d3a75e" d="M27 22h4v4h-4zm10 0h4v4h-4z"/>
+    <path fill="#382f2e" d="M28 23h2v3h-2zm10 0h2v3h-2z"/>
+    <path fill="#d07a59" d="M31 29h7v2h-7z"/>
+    <path fill="#56645a" d="M21 36h5v4h-5zm18 0h5v4h-5z"/>
+    <path fill="#c2a36a" d="M18 28h3v3h-3zm28 1h3v3h-3z"/>
+  </g>
+</svg>

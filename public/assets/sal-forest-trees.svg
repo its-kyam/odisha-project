@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="64" viewBox="0 0 128 64" shape-rendering="crispEdges">
+  <title>Pixel-art sal and hill forest trees</title>
+  <g>
+    <ellipse cx="32" cy="57" rx="24" ry="5" fill="#273f33" opacity=".45"/>
+    <path fill="#574736" d="M28 34h9v21h-9z"/>
+    <path fill="#314e3a" d="M17 36h8v-6h-5v-8h6v-8h9v7h7v9h6v8h-7v5H19v-4h-6v-3z"/>
+    <path fill="#486c42" d="M19 34h7v-7h4v-8h6v7h6v7h5v5h-6v4H21v-4h-5z"/>
+    <path fill="#7a9651" d="M25 29h5v-6h5v7h5v5h-5v5h-9v-5h-5v-3h4z"/>
+    <path fill="#a3945c" d="M22 35h4v3h-4zm20-5h3v4h-3zm-12-9h3v3h-3z"/>
+  </g>
+  <g transform="translate(64)">
+    <ellipse cx="32" cy="57" rx="24" ry="5" fill="#273f33" opacity=".45"/>
+    <path fill="#574736" d="M28 36h9v19h-9z"/>
+    <path fill="#29483d" d="M21 39v-7h-6v-9h7v-8h8v-7h9v8h7v7h5v10h-7v7H21z"/>
+    <path fill="#41684a" d="M20 35v-7h-4v-4h8v-8h8v-5h6v8h8v8h4v6h-7v6H21z"/>
+    <path fill="#779556" d="M25 27v-5h6v-7h4v8h7v7h-6v6H23v-5h-4v-4z"/>
+    <path fill="#a69b62" d="M22 31h4v3h-4zm22-9h3v4h-3zm-12-7h3v3h-3z"/>
+  </g>
+</svg>
