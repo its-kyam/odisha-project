@@ -11,7 +11,7 @@ import { npcPoints, pointsOfInterest } from '../world/world.js'
 /** @param {string} path @returns {HTMLImageElement} */
 function imageAt(path) {
   const image = new Image()
-  image.src = path
+  image.src = `${import.meta.env.BASE_URL}${path}`
   return image
 }
 
@@ -22,13 +22,13 @@ export class CanvasRenderer {
     if (!context) throw new Error('This browser could not create a 2D canvas context.')
     this.canvas = canvas
     this.ctx = context
-    this.map = imageAt('/assets/odisha-map.svg')
-    this.playerSprite = imageAt('/assets/character.svg')
-    this.npcSprite = imageAt('/assets/npc.svg')
-    this.treeSprite = imageAt('/assets/sal-forest-trees.svg')
-    this.landmarkSprite = imageAt('/assets/odisha-shrines.svg')
-    this.wispSprite = imageAt('/assets/forest-wisp.svg')
-    this.staffSprite = imageAt('/assets/bamboo-staff.svg')
+    this.map = imageAt('assets/odisha-map.svg')
+    this.playerSprite = imageAt('assets/character.svg')
+    this.npcSprite = imageAt('assets/npc.svg')
+    this.treeSprite = imageAt('assets/sal-forest-trees.svg')
+    this.landmarkSprite = imageAt('assets/odisha-shrines.svg')
+    this.wispSprite = imageAt('assets/forest-wisp.svg')
+    this.staffSprite = imageAt('assets/bamboo-staff.svg')
   }
 
   /** @param {number} width @param {number} height @param {number} pixelRatio */

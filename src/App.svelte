@@ -42,6 +42,7 @@
   const mapPath = boundary.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ') + ' Z'
 
   const locationDots = pointsOfInterest
+  const baseUrl = import.meta.env.BASE_URL
   const presentationTitles = [
     'Traditions of Odisha',
     'Introduction',
@@ -231,7 +232,7 @@
 
 <main class="app-shell">
   <header class="masthead">
-    <a class="brand" href="/" aria-label="Odisha field notes home">
+    <a class="brand" href={baseUrl} aria-label="Odisha field notes home">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 40 40" role="presentation">
           <circle cx="20" cy="20" r="14" />
@@ -353,7 +354,7 @@
                 <img
                   class="presentation-slide"
                   transition:fade={{ duration: 420 }}
-                  src={`/presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
+                  src={`${baseUrl}presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
                   alt={`Slide ${activeSlide.number}: ${activeSlide.title}`}
                 />
               {/key}
@@ -365,7 +366,7 @@
             <nav class="presentation-controls" aria-label="Presentation controls">
               <button class="slide-step" onclick={() => stepPresentation(-1)}>← PREVIOUS</button>
               <span>{activeSlide.number} / {presentationTitles.length}</span>
-              <a class="presentation-open" href="/Traditions_of_Odisha_Temples.pptx" target="_blank" rel="noreferrer">OPEN DECK ↗</a>
+              <a class="presentation-open" href={`${baseUrl}Traditions_of_Odisha_Temples.pptx`} target="_blank" rel="noreferrer">OPEN DECK ↗</a>
               <button class="slide-step" onclick={() => stepPresentation(1)}>NEXT →</button>
             </nav>
           </div>
