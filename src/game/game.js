@@ -1,11 +1,20 @@
 import { createPlayer, updatePlayer } from './entities/player.js'
 import { createForestWarden, createForestWisps, updateForestWisps } from './entities/enemies.js'
 import { swingWeapon, WEAPONS } from './entities/weapons.js'
+import { findWalkablePath } from './pathfinding.js'
 import { CanvasRenderer } from './rendering/renderer.js'
 import { bossArena, containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
 
 const INTERACT_DISTANCE = 72
 const PLAYER_RADIUS = 9
+const TOUR_GUIDE = {
+  id: 'tour-guide',
+  name: 'Odisha Story Guide',
+  style: 'guide',
+  outfit: '#356b68',
+  trim: '#e2c873',
+  phase: 4.7,
+}
 const QUIZ_QUESTIONS = [
   { prompt: 'Which coastal city is famous for the Rath Yatra chariot festival?', choices: ['Puri', 'Sambalpur', 'Koraput'], answer: 0 },
   { prompt: 'What is the name of Odisha’s classical dance?', choices: ['Garba', 'Odissi', 'Bihu'], answer: 1 },
@@ -16,7 +25,8 @@ const QUIZ_QUESTIONS = [
 /**
  * @typedef {{speaker:string, text:string, place:string, slide?:number}} Dialogue
  * @typedef {{index:number,total:number,prompt:string,choices:string[]}} QuizState
- * @typedef {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:Dialogue|null,quiz:QuizState|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number}} GameState
+ * @typedef {{id:string,name:string,x:number,y:number,presentationSlide:number}} TourDestination
+ * @typedef {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:Dialogue|null,quiz:QuizState|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number,guideSpawned:boolean,guidedTour:boolean}} GameState
  */
 
 function seededRandom() {
@@ -76,6 +86,10 @@ export class OdishaGame {
     this.renderer = new CanvasRenderer(canvas)
     this.onState = onState
     this.player = createPlayer(startPosition)
+    /** @type {typeof TOUR_GUIDE & {x:number,y:number}|null} */
+    this.guideNpc = null
+    /** @type {{active:boolean,waiting:boolean,destinations:TourDestination[],index:number,path:{x:number,y:number}[],pathIndex:number}} */
+    this.guidedTour = { active: false, waiting: false, destinations: [], index: 0, path: [], pathIndex: 0 }
     this.camera = { x: 0, y: 0, zoom: 0.92 }
     this.cameraInitialized = false
     this.enemies = createForestWisps()
@@ -148,8 +162,13 @@ export class OdishaGame {
     this.elapsed += dt
     this.damageCooldown = Math.max(0, this.damageCooldown - dt)
     this.combatMessageTimer = Math.max(0, this.combatMessageTimer - dt)
-    if (input && !input.paused) updatePlayer(this.player, input, dt, (x, y) => this.canMove(x, y))
-    if (!input?.paused) {
+    if (this.guidedTour.active) {
+      if (this.guidedTour.waiting) updatePlayer(this.player, {}, dt, (x, y) => this.canMove(x, y))
+      else this.advanceGuidedTour(dt)
+    } else if (input && !input.paused) {
+      updatePlayer(this.player, input, dt, (x, y) => this.canMove(x, y))
+    }
+    if (!input?.paused && !this.guidedTour.active) {
       updateForestWisps(this.enemies, this.player, dt, (x, y) => this.canEnemyMove(x, y), () => this.receiveWispTouch())
     }
     const halfWidth = this.width / (2 * this.camera.zoom)
@@ -185,6 +204,9 @@ export class OdishaGame {
     const closestNpc = [...npcPoints]
       .map((npc) => ({ npc, distance: Math.hypot(npc.x - this.player.x, npc.y - this.player.y) }))
       .reduce((best, current) => current.distance < best.distance ? current : best)
+    const guideDistance = this.guideNpc
+      ? Math.hypot(this.guideNpc.x - this.player.x, this.guideNpc.y - this.player.y)
+      : Infinity
     const nearby = nearest.distance < 270 ? nearest.place : null
     /** @type {GameState['activeTarget']} */
     let activeTarget = null
@@ -192,6 +214,8 @@ export class OdishaGame {
     const bossDistance = boss ? Math.hypot(boss.x - this.player.x, boss.y - this.player.y) : Infinity
     if (boss && boss.health > 0 && bossDistance < INTERACT_DISTANCE) {
       activeTarget = { type: 'boss', name: 'Forest Warden' }
+    } else if (this.guideNpc && guideDistance < INTERACT_DISTANCE) {
+      activeTarget = { type: 'person', name: this.guideNpc.name }
     } else if (closestNpc.distance < INTERACT_DISTANCE) {
       activeTarget = { type: 'person', name: closestNpc.npc.name }
     } else if (nearest.distance < INTERACT_DISTANCE) {
@@ -228,6 +252,8 @@ export class OdishaGame {
       bossX: bossArena.x,
       bossY: bossArena.y,
       zoom: this.camera.zoom,
+      guideSpawned: Boolean(this.guideNpc),
+      guidedTour: this.guidedTour.active,
     }
     this.lastState = nextState
     this.onState(nextState)
@@ -235,7 +261,7 @@ export class OdishaGame {
 
   /** Swing the bamboo staff in the direction the traveler faces. */
   attack() {
-    if (this.lastState?.dialogue || this.quizOpen) return
+    if (this.guidedTour.active || this.lastState?.dialogue || this.quizOpen) return
     const hit = swingWeapon(this.player, this.enemies, this.player.weaponId)
     if (!hit) {
       this.render()
@@ -260,6 +286,7 @@ export class OdishaGame {
   }
 
   receiveWispTouch() {
+    if (this.guidedTour.active) return
     if (this.damageCooldown > 0) return
     this.health -= 1
     this.damageCooldown = 1.05
@@ -277,8 +304,113 @@ export class OdishaGame {
     this.publishState()
   }
 
+  activateGuide() {
+    if (this.guideNpc) return
+    this.guideNpc = { ...TOUR_GUIDE, x: startPosition.x, y: startPosition.y }
+    this.publishState()
+    this.render()
+  }
+
+  startGuidedTour() {
+    if (this.guidedTour.active) return
+    const destinations = [
+      ...npcPoints.map((npc) => ({
+        id: npc.id,
+        name: npc.name,
+        x: npc.x,
+        y: npc.y,
+        presentationSlide: npc.presentationSlide,
+      })),
+      ...pointsOfInterest.map((place) => ({
+        id: place.id,
+        name: place.name,
+        x: place.x,
+        y: place.y,
+        presentationSlide: place.presentationSlide,
+      })),
+    ]
+    this.guidedTour = { active: true, waiting: false, destinations, index: 0, path: [], pathIndex: 0 }
+    this.planGuidedTourPath()
+    this.publishState(null)
+  }
+
+  planGuidedTourPath() {
+    const destination = this.guidedTour.destinations[this.guidedTour.index]
+    if (!destination) {
+      this.guidedTour.active = false
+      this.guidedTour.waiting = false
+      return
+    }
+    const path = findWalkablePath(this.player, destination, (x, y) => this.canMove(x, y), worldSize)
+    if (!path) throw new Error(`Could not find a walkable tour route to ${destination.name}.`)
+    this.guidedTour.path = path
+    this.guidedTour.pathIndex = 1
+  }
+
+  /** @param {number} delta */
+  advanceGuidedTour(delta) {
+    let remaining = delta
+    while (remaining > 0 && this.guidedTour.pathIndex < this.guidedTour.path.length) {
+      const waypoint = this.guidedTour.path[this.guidedTour.pathIndex]
+      if (!waypoint) break
+      const dx = waypoint.x - this.player.x
+      const dy = waypoint.y - this.player.y
+      const distance = Math.hypot(dx, dy)
+      if (distance < 0.5) {
+        this.guidedTour.pathIndex += 1
+        continue
+      }
+      const moveTime = Math.min(remaining, distance / this.player.speed)
+      updatePlayer(this.player, {
+        right: dx > 0,
+        left: dx < 0,
+        down: dy > 0,
+        up: dy < 0,
+      }, moveTime, (x, y) => this.canMove(x, y))
+      remaining -= moveTime
+      if (Math.hypot(waypoint.x - this.player.x, waypoint.y - this.player.y) < 0.5) {
+        this.guidedTour.pathIndex += 1
+      }
+    }
+    if (this.guidedTour.pathIndex >= this.guidedTour.path.length) {
+      const destination = this.guidedTour.destinations[this.guidedTour.index]
+      if (!destination) return
+      if (Math.hypot(destination.x - this.player.x, destination.y - this.player.y) > 56) {
+        this.planGuidedTourPath()
+        return
+      }
+      this.guidedTour.waiting = true
+      if (locations.some((place) => place.id === destination.id)) this.discovered.add(destination.id)
+      this.publishState({
+        speaker: destination.name,
+        text: '',
+        place: 'Guided tour',
+        slide: destination.presentationSlide,
+      })
+    }
+  }
+
+  continueGuidedTour() {
+    if (!this.guidedTour.active || !this.guidedTour.waiting) return
+    this.guidedTour.index += 1
+    this.guidedTour.waiting = false
+    if (this.guidedTour.index >= this.guidedTour.destinations.length) {
+      this.guidedTour.active = false
+      this.guidedTour.path = []
+      this.publishState(null)
+      return
+    }
+    this.planGuidedTourPath()
+    this.publishState(null)
+  }
+
   /** Open the closest nearby person or landmark. */
   interact() {
+    if (this.guidedTour.active) return
+    if (this.guideNpc && Math.hypot(this.guideNpc.x - this.player.x, this.guideNpc.y - this.player.y) < INTERACT_DISTANCE) {
+      this.startGuidedTour()
+      return
+    }
     const nearestNpc = npcPoints
       .map((person) => ({ person, distance: Math.hypot(person.x - this.player.x, person.y - this.player.y) }))
       .reduce((best, current) => current.distance < best.distance ? current : best)
@@ -366,7 +498,7 @@ export class OdishaGame {
   }
 
   cycleWeapon() {
-    if (this.lastState?.dialogue || this.quizOpen) return
+    if (this.guidedTour.active || this.lastState?.dialogue || this.quizOpen) return
     const currentIndex = WEAPONS.findIndex((weapon) => weapon.id === this.player.weaponId)
     const next = WEAPONS[(currentIndex + 1) % WEAPONS.length]
     this.player.weaponId = next.id

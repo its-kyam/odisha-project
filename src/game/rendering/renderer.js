@@ -77,6 +77,9 @@ export class CanvasRenderer {
     for (const npc of npcPoints) {
       drawables.push({ depth: npc.y, type: 'npc', entity: npc })
     }
+    if (game.guideNpc) {
+      drawables.push({ depth: game.guideNpc.y, type: 'npc', entity: game.guideNpc })
+    }
     for (const enemy of game.enemies) {
       if (enemy.health > 0) drawables.push({ depth: enemy.y, type: 'enemy', entity: enemy })
     }
@@ -116,11 +119,14 @@ export class CanvasRenderer {
           this.drawNameplate(ctx, npc.x, npc.y - 30, npc.name.split(',')[0])
         }
       }
+      if (game.guideNpc && Math.hypot(game.player.x - game.guideNpc.x, game.player.y - game.guideNpc.y) < 300) {
+        this.drawNameplate(ctx, game.guideNpc.x, game.guideNpc.y - 30, game.guideNpc.name)
+      }
     }
 
     const target = game.lastState?.activeTarget
     if (!game.lastState?.dialogue && target?.type === 'person') {
-      const person = npcPoints.find((npc) => npc.name === target.name)
+      const person = npcPoints.find((npc) => npc.name === target.name) ?? (game.guideNpc?.name === target.name ? game.guideNpc : null)
       if (person) this.drawPrompt(ctx, person)
     } else if (!game.lastState?.dialogue && target?.type === 'place') {
       const place = pointsOfInterest.find((spot) => spot.name === target.name)

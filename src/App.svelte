@@ -11,11 +11,11 @@
   /** @type {OdishaGame | undefined} */
   let game = $state()
   let activeSlide = $state(/** @type {{number:number,title:string,source:string}|null} */ (null))
-  let soundEnabled = $state(false)
+  let soundEnabled = $state(true)
   /** @type {DiscoveryAudio | undefined} */
   let discoveryAudio
   let menu = $state('')
-  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide?:number}|null,quiz:{index:number,total:number,prompt:string,choices:string[]}|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number}} */
+  /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide?:number}|null,quiz:{index:number,total:number,prompt:string,choices:string[]}|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number,guideSpawned:boolean,guidedTour:boolean}} */
   let gameState = $state({
     x: 0,
     y: 0,
@@ -42,6 +42,8 @@
     bossX: 0,
     bossY: 0,
     zoom: 0.92,
+    guideSpawned: false,
+    guidedTour: false,
   })
   /** @type {{x:number,y:number}|null} */
   let dragPoint = null
@@ -73,6 +75,15 @@
   function onKeyDown(event) {
     const key = event.key.toLowerCase()
     if (['arrowup', 'arrowleft', 'arrowdown', 'arrowright', ' '].includes(key)) event.preventDefault()
+    if (gameState.guidedTour) {
+      if (activeSlide && key === 'enter' && !event.repeat) continueGuidedTour()
+      return
+    }
+    if (key === 'e' && event.ctrlKey) {
+      event.preventDefault()
+      if (!event.repeat) game?.activateGuide()
+      return
+    }
     if (key === 'escape') {
       if (activeSlide) {
         closePresentation()
@@ -144,11 +155,12 @@
     if (!title) throw new Error(`Unknown presentation slide: ${slideNumber}`)
     activeSlide = { number: slideNumber, title, source }
     menu = ''
-    if (soundEnabled) discoveryAudio?.play()
+    discoveryAudio?.play()
   }
 
   /** @param {string} placeId */
   function openPlaceSlide(placeId) {
+    if (gameState.guidedTour) return
     const place = locationDots.find((spot) => spot.id === placeId)
     if (!place) return
     if (gameState.dialogue) game?.dismissDialogue()
@@ -157,13 +169,14 @@
   }
 
   function closePresentation() {
+    if (gameState.guidedTour) return
     activeSlide = null
     if (gameState.dialogue) game?.dismissDialogue()
   }
 
   /** @param {number} offset */
   function stepPresentation(offset) {
-    if (!activeSlide) return
+    if (!activeSlide || gameState.guidedTour) return
     const total = presentationTitles.length
     const nextNumber = (activeSlide.number - 1 + offset + total) % total + 1
     showPresentationSlide(nextNumber, activeSlide.source)
@@ -171,11 +184,32 @@
 
   function toggleSound() {
     soundEnabled = !soundEnabled
-    if (soundEnabled) discoveryAudio?.play()
+    discoveryAudio?.setEnabled(soundEnabled)
+    if (soundEnabled) void discoveryAudio?.resume()
+  }
+
+  function guideTouchAction() {
+    if (!game || gameState.guidedTour) return
+    if (!gameState.guideSpawned) {
+      game.activateGuide()
+    } else if (gameState.activeTarget?.type === 'person' && gameState.activeTarget.name === game.guideNpc?.name) {
+      game.interact()
+    }
+  }
+
+  function continueGuidedTour() {
+    if (!gameState.guidedTour || !activeSlide) return
+    activeSlide = null
+    game?.continueGuidedTour()
+  }
+
+  function resumeAudio() {
+    void discoveryAudio?.resume()
   }
 
   /** @param {WheelEvent} event */
   function onWheel(event) {
+    if (gameState.guidedTour) return
     event.preventDefault()
     const rect = canvas.getBoundingClientRect()
     game?.setZoom(game.camera.zoom * (event.deltaY < 0 ? 1.12 : 0.89), event.clientX - rect.left, event.clientY - rect.top)
@@ -183,6 +217,7 @@
 
   /** @param {PointerEvent} event */
   function onPointerDown(event) {
+    if (gameState.guidedTour) return
     if (event.button !== 0) return
     dragPoint = { x: event.clientX, y: event.clientY }
     canvas.setPointerCapture(event.pointerId)
@@ -190,7 +225,7 @@
 
   /** @param {PointerEvent} event */
   function onPointerMove(event) {
-    if (!dragPoint) return
+    if (!dragPoint || gameState.guidedTour) return
     const dx = event.clientX - dragPoint.x
     const dy = event.clientY - dragPoint.y
     if (Math.abs(dx) + Math.abs(dy) > 2) game?.panBy(dx, dy)
@@ -208,6 +243,7 @@
 
   onMount(() => {
     discoveryAudio = new DiscoveryAudio()
+    discoveryAudio.startMusic()
     const activeGame = new OdishaGame(canvas, (nextState) => {
       gameState = nextState
       if (nextState.dialogue?.slide) {
@@ -223,6 +259,8 @@
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', clearKeys)
+    window.addEventListener('pointerdown', resumeAudio, { once: true })
+    window.addEventListener('keydown', resumeAudio, { once: true })
 
     let animationFrame = 0
     let previous = performance.now()
@@ -240,6 +278,8 @@
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', clearKeys)
+      window.removeEventListener('pointerdown', resumeAudio)
+      window.removeEventListener('keydown', resumeAudio)
       discoveryAudio?.dispose()
     }
   })
@@ -296,14 +336,14 @@
           {/if}
         </svg>
       </button>
-      <button class={`icon-button ${menu === 'pause' ? 'active' : ''}`} aria-label={menu ? 'Resume game' : 'Pause game'} onclick={() => (menu = menu ? '' : 'pause')}>
+      <button class={`icon-button ${menu === 'pause' ? 'active' : ''}`} aria-label={menu ? 'Resume game' : 'Pause game'} disabled={gameState.guidedTour} onclick={() => (menu = menu ? '' : 'pause')}>
         {#if menu}
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 4 4 7-8" /></svg>
         {:else}
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zm6 0h3v12h-3z" /></svg>
         {/if}
       </button>
-      <button class="icon-button" aria-label="Open settings" onclick={() => (menu = menu === 'settings' ? '' : 'settings')}>
+      <button class="icon-button" aria-label="Open settings" disabled={gameState.guidedTour} onclick={() => (menu = menu === 'settings' ? '' : 'settings')}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2h4l.6 2.2 1.7 1 2.2-.7 2 3.5-1.6 1.7v2l1.6 1.6-2 3.6-2.2-.7-1.7 1L12 19H8l-.6-2.2-1.7-1-2.2.7-2-3.6L3.1 11V9L1.5 7.3l2-3.5 2.2.7 1.7-1z" /><circle cx="10" cy="10" r="2.5" /></svg>
       </button>
     </div>
@@ -330,6 +370,13 @@
     </div>
 
     <MiniMap state={gameState} spots={locationDots} path={mapPath} onSelect={openPlaceSlide} />
+
+    {#if !gameState.guidedTour}
+      <button class="guide-touch-control" aria-label={gameState.guideSpawned ? 'Interact with the guide when nearby' : 'Summon the guide'} onclick={guideTouchAction}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M18 5v5m-2.5-2.5h5" /></svg>
+        <span>GUIDE</span>
+      </button>
+    {/if}
 
     <div class="controls-card">
       <div class="control-set">
@@ -414,13 +461,20 @@
             </div>
             <div class="presentation-heading">
               <span><strong id="presentation-title">{activeSlide.title}</strong><small>FROM {activeSlide.source} · SLIDE {activeSlide.number} OF 8</small></span>
-              <button class="presentation-close" aria-label="Close presentation" onclick={closePresentation}>×</button>
+              {#if !gameState.guidedTour}
+                <button class="presentation-close" aria-label="Close presentation" onclick={closePresentation}>×</button>
+              {/if}
             </div>
             <nav class="presentation-controls" aria-label="Presentation controls">
-              <button class="slide-step" onclick={() => stepPresentation(-1)}>← PREVIOUS</button>
-              <span>{activeSlide.number} / {presentationTitles.length}</span>
-              <a class="presentation-open" href={`${baseUrl}Traditions_of_Odisha_Temples.pptx`} target="_blank" rel="noreferrer">OPEN DECK ↗</a>
-              <button class="slide-step" onclick={() => stepPresentation(1)}>NEXT →</button>
+              {#if gameState.guidedTour}
+                <span>PRESS ENTER TO CONTINUE</span>
+                <button class="slide-step tour-continue" onclick={continueGuidedTour}>CONTINUE →</button>
+              {:else}
+                <button class="slide-step" onclick={() => stepPresentation(-1)}>← PREVIOUS</button>
+                <span>{activeSlide.number} / {presentationTitles.length}</span>
+                <a class="presentation-open" href={`${baseUrl}Traditions_of_Odisha_Temples.pptx`} target="_blank" rel="noreferrer">OPEN DECK ↗</a>
+                <button class="slide-step" onclick={() => stepPresentation(1)}>NEXT →</button>
+              {/if}
             </nav>
           </div>
         </dialog>

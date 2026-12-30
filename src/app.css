@@ -158,6 +158,7 @@ button { color: inherit; }
 }
 
 .icon-button:hover, .icon-button.active { border-color: #a8955f; color: #e8cc7d; background: #283d34; }
+.icon-button:disabled { cursor: default; opacity: .48; }
 .icon-button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: square; stroke-linejoin: round; }
 
 .game-frame {
@@ -269,6 +270,33 @@ button { color: inherit; }
     #e8d9b8;
   box-shadow: 3px 3px 0 rgba(35, 42, 31, .24);
 }
+
+.guide-touch-control {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  right: 22px;
+  display: none;
+  width: 62px;
+  height: 62px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform: translateY(-50%);
+  border: 1px solid #a88a5d;
+  border-radius: 50%;
+  background: rgba(27, 47, 41, .94);
+  box-shadow: 0 4px 16px rgba(6, 15, 13, .32);
+  color: #e8d9b8;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: .08em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.guide-touch-control svg { width: 22px; height: 22px; fill: none; stroke: #e3cb87; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.guide-touch-control:active { background: #354e40; }
 
 .control-set { display: flex; align-items: center; gap: 7px; }
 .key-cluster { display: grid; justify-items: center; gap: 2px; }
@@ -629,8 +657,13 @@ kbd {
   .drag-tip { display: none; }
   .coordinate-stamp { display: none; }
   .interact-hint { bottom: 78px; }
+  .guide-touch-control { right: 12px; }
   .bottom-bar { flex-basis: 58px; }
   .footer-place { display: none; }
+}
+
+@media (any-pointer: coarse) {
+  .guide-touch-control { display: flex; }
 }
 
 @media (max-width: 540px) {
@@ -662,6 +695,7 @@ kbd {
   .presentation-controls { bottom: 8px; gap: 5px; padding: 6px; }
   .slide-step { min-width: 65px; font-size: 6px; }
   .presentation-open { min-width: 58px; font-size: 6px; }
+  .guide-touch-control { width: 54px; height: 54px; }
 }
 
 @media (max-height: 650px) {
