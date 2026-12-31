@@ -298,6 +298,74 @@ button { color: inherit; }
 .guide-touch-control svg { width: 22px; height: 22px; fill: none; stroke: #e3cb87; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .guide-touch-control:active { background: #354e40; }
 
+.touch-enabled .controls-card { display: none; }
+
+.touch-controls {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+}
+
+.touch-joystick {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 1px solid rgba(232, 217, 184, .65);
+  border-radius: 50%;
+  background: rgba(27, 47, 41, .72);
+  box-shadow: 0 4px 16px rgba(6, 15, 13, .32), inset 0 0 0 8px rgba(232, 217, 184, .08);
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.joystick-thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e3cb87;
+  border-radius: 50%;
+  background: rgba(53, 78, 64, .96);
+  box-shadow: 0 2px 8px rgba(6, 15, 13, .4);
+  transform: translate(calc(-50% + var(--stick-x)), calc(-50% + var(--stick-y)));
+  pointer-events: none;
+}
+
+.touch-action-buttons {
+  position: absolute;
+  right: 86px;
+  bottom: 165px;
+  display: grid;
+  grid-template-columns: repeat(2, 60px);
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.touch-action-buttons button {
+  display: flex;
+  min-height: 58px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid #a88a5d;
+  background: rgba(27, 47, 41, .94);
+  box-shadow: 0 4px 16px rgba(6, 15, 13, .32);
+  color: #e8d9b8;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.touch-action-buttons button:active { background: #354e40; }
+.touch-action-buttons strong { color: #e3cb87; font-family: var(--mono); font-size: 15px; font-weight: 400; }
+.touch-action-buttons span { font-family: var(--mono); font-size: 6px; letter-spacing: .06em; }
+
 .control-set { display: flex; align-items: center; gap: 7px; }
 .key-cluster { display: grid; justify-items: center; gap: 2px; }
 .key-cluster > span { display: flex; gap: 2px; }

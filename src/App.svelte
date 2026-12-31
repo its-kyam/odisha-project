@@ -4,6 +4,7 @@
   import MiniMap from './components/MiniMap.svelte'
   import { DiscoveryAudio } from './game/discovery-audio.js'
   import { OdishaGame } from './game/game.js'
+  import { presentationSlideUrl, preloadPresentationSlides } from './game/presentation-slides.js'
   import { boundary, pointsOfInterest } from './game/world/world.js'
   import { ARCHITECTURAL_SLIDES } from './game/world/education.js'
   import LocationSlide from './components/LocationSlide.svelte'
@@ -17,6 +18,11 @@
   /** @type {DiscoveryAudio | undefined} */
   let discoveryAudio
   let menu = $state('')
+  let touchControlsVisible = $state(false)
+  let touchMovement = $state({ up: false, down: false, left: false, right: false })
+  let joystickPosition = $state({ x: 0, y: 0 })
+  /** @type {number|null} */
+  let joystickPointerId = null
   /** @type {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:{speaker:string,text:string,place:string,slide?:number}|null,quiz:{index:number,total:number,prompt:string,choices:string[]}|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number,guideSpawned:boolean,guidedTour:boolean}} */
   let gameState = $state({
     x: 0,
@@ -146,16 +152,74 @@
 
   function clearKeys() {
     pressed.clear()
+    touchMovement = { up: false, down: false, left: false, right: false }
+    joystickPosition = { x: 0, y: 0 }
+    joystickPointerId = null
+  }
+
+  /** @param {PointerEvent & {currentTarget: HTMLButtonElement}} event */
+  function moveJoystick(event) {
+    if (event.pointerId !== joystickPointerId) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const maxDistance = (rect.width - 48) / 2
+    const deltaX = event.clientX - (rect.left + rect.width / 2)
+    const deltaY = event.clientY - (rect.top + rect.height / 2)
+    const distance = Math.hypot(deltaX, deltaY)
+    const scale = distance > maxDistance ? maxDistance / distance : 1
+    const x = deltaX * scale
+    const y = deltaY * scale
+    joystickPosition = { x, y }
+    const magnitude = Math.hypot(x, y)
+    touchMovement = magnitude < 9
+      ? { up: false, down: false, left: false, right: false }
+      : {
+          up: y / magnitude < -0.35,
+          down: y / magnitude > 0.35,
+          left: x / magnitude < -0.35,
+          right: x / magnitude > 0.35,
+        }
+  }
+
+  /** @param {PointerEvent & {currentTarget: HTMLButtonElement}} event */
+  function startJoystick(event) {
+    event.preventDefault()
+    joystickPointerId = event.pointerId
+    event.currentTarget.setPointerCapture(event.pointerId)
+    moveJoystick(event)
+  }
+
+  /** @param {PointerEvent} event */
+  function stopJoystick(event) {
+    if (event.pointerId !== joystickPointerId) return
+    joystickPointerId = null
+    joystickPosition = { x: 0, y: 0 }
+    touchMovement = { up: false, down: false, left: false, right: false }
+  }
+
+  function touchInteract() {
+    if (menu || activeSlide || gameState.quiz || gameState.guidedTour) return
+    if (gameState.dialogue) game?.dismissDialogue()
+    else game?.interact()
+  }
+
+  function touchCycleWeapon() {
+    if (menu || activeSlide || gameState.dialogue || gameState.quiz || gameState.guidedTour) return
+    game?.cycleWeapon()
+  }
+
+  function touchAttack() {
+    if (menu || activeSlide || gameState.dialogue || gameState.quiz || gameState.guidedTour) return
+    game?.attack()
   }
 
   function frameInput() {
     /** @param {'up'|'left'|'down'|'right'} direction */
     const read = (direction) => keys[direction].some((key) => pressed.has(key))
     return {
-      up: read('up'),
-      left: read('left'),
-      down: read('down'),
-      right: read('right'),
+      up: read('up') || touchMovement.up,
+      left: read('left') || touchMovement.left,
+      down: read('down') || touchMovement.down,
+      right: read('right') || touchMovement.right,
       run: pressed.has('shift'),
       paused: Boolean(menu || gameState.dialogue || gameState.quiz || activeSlide),
     }
@@ -264,6 +328,8 @@
   }
 
   onMount(() => {
+    touchControlsVisible = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches
+    preloadPresentationSlides()
     discoveryAudio = new DiscoveryAudio()
     discoveryAudio.startMusic()
     const activeGame = new OdishaGame(canvas, (nextState) => {
@@ -374,7 +440,7 @@
     </div>
   </header>
 
-  <section class="game-frame" aria-label="Odisha exploration game">
+  <section class={touchControlsVisible ? 'game-frame touch-enabled' : 'game-frame'} aria-label="Odisha exploration game">
     <canvas
       bind:this={canvas}
       class="world-canvas"
@@ -401,6 +467,28 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M18 5v5m-2.5-2.5h5" /></svg>
         <span>GUIDE</span>
       </button>
+    {/if}
+
+    {#if touchControlsVisible && !gameState.guidedTour && !activeSlide && !menu && !gameState.quiz}
+      <div class="touch-controls" aria-label="Touch controls">
+        <button
+          type="button"
+          class="touch-joystick"
+          aria-label="Movement joystick. Drag to move."
+          onpointerdown={startJoystick}
+          onpointermove={moveJoystick}
+          onpointerup={stopJoystick}
+          onpointercancel={stopJoystick}
+          onlostpointercapture={stopJoystick}
+        >
+          <span class="joystick-thumb" style={`--stick-x:${joystickPosition.x}px;--stick-y:${joystickPosition.y}px`}></span>
+        </button>
+        <div class="touch-action-buttons" aria-label="Actions">
+          <button type="button" onclick={touchInteract}><strong>E</strong><span>EXPLORE</span></button>
+          <button type="button" onclick={touchCycleWeapon}><strong>Q</strong><span>WEAPON</span></button>
+          <button type="button" onclick={touchAttack}><strong>J</strong><span>HIT</span></button>
+        </div>
+      </div>
     {/if}
 
     <div class="controls-card">
@@ -477,7 +565,7 @@
             <div class="presentation-preview">
               {#key activeSlide.number}
                 {#if activeSlide.architecture}
-                  <LocationSlide slide={activeSlide.architecture} {baseUrl} />
+                  <LocationSlide slide={activeSlide.architecture} />
                 {:else if activeSlide.number === 12}
                   <div class="presentation-thank-you">
                     <strong>Thank You</strong>
@@ -487,7 +575,7 @@
                   <img
                     class="presentation-slide"
                     transition:fade={{ duration: 420 }}
-                    src={`${baseUrl}presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
+                    src={presentationSlideUrl(activeSlide.number)}
                     alt={`Slide ${activeSlide.number}: ${activeSlide.title}`}
                   />
                 {/if}

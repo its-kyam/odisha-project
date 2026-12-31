@@ -1,7 +1,9 @@
 <script>
-  /** @type {{slide:{id:string,title:string,background:number,art:string,bullets:string[]},baseUrl:string}} */
-  let { slide, baseUrl } = $props()
-  let backgroundUrl = $derived(`${baseUrl}presentation-slides/slide-${String(slide.background).padStart(2, '0')}.png`)
+  import { presentationSlideUrl } from '../game/presentation-slides.js'
+
+  /** @type {{slide:{id:string,title:string,background:number,art:string,bullets:string[]}}} */
+  let { slide } = $props()
+  let backgroundUrl = $derived(slide.background ? presentationSlideUrl(slide.background) : '')
   let stoneGradientId = $derived(`location-${slide.id}-stone`)
   let waterGradientId = $derived(`location-${slide.id}-water`)
 </script>
