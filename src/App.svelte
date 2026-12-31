@@ -5,12 +5,14 @@
   import { DiscoveryAudio } from './game/discovery-audio.js'
   import { OdishaGame } from './game/game.js'
   import { boundary, pointsOfInterest } from './game/world/world.js'
+  import { ARCHITECTURAL_SLIDES } from './game/world/education.js'
+  import LocationSlide from './components/LocationSlide.svelte'
 
   /** @type {HTMLCanvasElement} */
   let canvas
   /** @type {OdishaGame | undefined} */
   let game = $state()
-  let activeSlide = $state(/** @type {{number:number,title:string,source:string}|null} */ (null))
+  let activeSlide = $state(/** @type {{number:number,title:string,source:string,architecture?:typeof ARCHITECTURAL_SLIDES[number]}|null} */ (null))
   let soundEnabled = $state(true)
   /** @type {DiscoveryAudio | undefined} */
   let discoveryAudio
@@ -61,6 +63,10 @@
     'Art and Handlooms',
     'Food and Daily Customs',
     'Sacred Months',
+    'Lingaraj Temple',
+    'Jagannath Temple',
+    'Konark Sun Temple',
+    'Udayagiri & Khandagiri Caves',
     'Thank You',
   ]
   /** @type {Record<'up'|'left'|'down'|'right', string[]>} */
@@ -75,7 +81,14 @@
   function onKeyDown(event) {
     const key = event.key.toLowerCase()
     if (['arrowup', 'arrowleft', 'arrowdown', 'arrowright', ' '].includes(key)) event.preventDefault()
+    if (key === 'escape') pressed.clear()
     if (gameState.guidedTour) {
+      if (key === 'escape') {
+        game?.cancelGuidedTour()
+        activeSlide = null
+        menu = 'pause'
+        return
+      }
       if (activeSlide && key === 'enter' && !event.repeat) continueGuidedTour()
       return
     }
@@ -95,7 +108,6 @@
       }
       if (menu === 'settings') menu = 'pause'
       else menu = menu ? '' : 'pause'
-      pressed.clear()
       return
     }
     if (activeSlide) {
@@ -153,7 +165,17 @@
   function showPresentationSlide(slideNumber, source) {
     const title = presentationTitles[slideNumber - 1]
     if (!title) throw new Error(`Unknown presentation slide: ${slideNumber}`)
-    activeSlide = { number: slideNumber, title, source }
+    const architecture = ARCHITECTURAL_SLIDES.find((slide) => slide.number === slideNumber)
+    activeSlide = { number: slideNumber, title, source, ...(architecture ? { architecture } : {}) }
+    menu = ''
+    discoveryAudio?.play()
+  }
+
+  /** @param {number} slideNumber @param {string} source */
+  function showArchitectureSlide(slideNumber, source) {
+    const architecture = ARCHITECTURAL_SLIDES.find((slide) => slide.number === slideNumber)
+    if (!architecture) throw new Error(`Unknown architecture slide: ${slideNumber}`)
+    activeSlide = { number: slideNumber, title: architecture.title, source, architecture }
     menu = ''
     discoveryAudio?.play()
   }
@@ -246,7 +268,10 @@
     discoveryAudio.startMusic()
     const activeGame = new OdishaGame(canvas, (nextState) => {
       gameState = nextState
-      if (nextState.dialogue?.slide) {
+      if (nextState.dialogue?.architectureSlide) {
+        showArchitectureSlide(nextState.dialogue.architectureSlide, nextState.dialogue.speaker)
+        activeGame.dismissDialogue()
+      } else if (nextState.dialogue?.slide) {
         showPresentationSlide(nextState.dialogue.slide, nextState.dialogue.speaker)
         activeGame.dismissDialogue()
       }
@@ -451,16 +476,35 @@
           <div class="presentation-content">
             <div class="presentation-preview">
               {#key activeSlide.number}
-                <img
-                  class="presentation-slide"
-                  transition:fade={{ duration: 420 }}
-                  src={`${baseUrl}presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
-                  alt={`Slide ${activeSlide.number}: ${activeSlide.title}`}
-                />
+                {#if activeSlide.architecture}
+                  <LocationSlide slide={activeSlide.architecture} {baseUrl} />
+                {:else if activeSlide.number === 12}
+                  <div class="presentation-thank-you">
+                    <strong>Thank You</strong>
+                    <span>Jai Jagannath!</span>
+                  </div>
+                {:else}
+                  <img
+                    class="presentation-slide"
+                    transition:fade={{ duration: 420 }}
+                    src={`${baseUrl}presentation-slides/slide-${String(activeSlide.number).padStart(2, '0')}.png`}
+                    alt={`Slide ${activeSlide.number}: ${activeSlide.title}`}
+                  />
+                {/if}
               {/key}
             </div>
             <div class="presentation-heading">
-              <span><strong id="presentation-title">{activeSlide.title}</strong><small>FROM {activeSlide.source} · SLIDE {activeSlide.number} OF 8</small></span>
+              <span>
+                <strong id="presentation-title">{activeSlide.title}</strong>
+                <small>
+                  FROM {activeSlide.source} ·
+                  {#if activeSlide.architecture && activeSlide.number > 11}
+                    ARCHITECTURAL STORY
+                  {:else}
+                    SLIDE {activeSlide.number} OF 12
+                  {/if}
+                </small>
+              </span>
               {#if !gameState.guidedTour}
                 <button class="presentation-close" aria-label="Close presentation" onclick={closePresentation}>×</button>
               {/if}
@@ -469,6 +513,9 @@
               {#if gameState.guidedTour}
                 <span>PRESS ENTER TO CONTINUE</span>
                 <button class="slide-step tour-continue" onclick={continueGuidedTour}>CONTINUE →</button>
+              {:else if activeSlide.architecture && activeSlide.number > 11}
+                <span>ARCHITECTURAL STORY CARD</span>
+                <a class="presentation-open" href={`${baseUrl}Traditions_of_Odisha_Temples.pptx`} target="_blank" rel="noreferrer">OPEN DECK ↗</a>
               {:else}
                 <button class="slide-step" onclick={() => stepPresentation(-1)}>← PREVIOUS</button>
                 <span>{activeSlide.number} / {presentationTitles.length}</span>

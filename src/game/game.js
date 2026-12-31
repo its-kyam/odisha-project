@@ -3,7 +3,8 @@ import { createForestWarden, createForestWisps, updateForestWisps } from './enti
 import { swingWeapon, WEAPONS } from './entities/weapons.js'
 import { findWalkablePath } from './pathfinding.js'
 import { CanvasRenderer } from './rendering/renderer.js'
-import { bossArena, containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
+import { architecturalMonuments, bossArena, containsPoint, coordinatesAt, locations, npcPoints, obstacles, pointsOfInterest, startPosition, worldSize } from './world/world.js'
+import { ARCHITECTURAL_SLIDES } from './world/education.js'
 
 const INTERACT_DISTANCE = 72
 const PLAYER_RADIUS = 9
@@ -23,7 +24,7 @@ const QUIZ_QUESTIONS = [
 ]
 
 /**
- * @typedef {{speaker:string, text:string, place:string, slide?:number}} Dialogue
+ * @typedef {{speaker:string, text:string, place:string, slide?:number, architectureSlide?:number}} Dialogue
  * @typedef {{index:number,total:number,prompt:string,choices:string[]}} QuizState
  * @typedef {{id:string,name:string,x:number,y:number,presentationSlide:number}} TourDestination
  * @typedef {{x:number,y:number,latitude:number,longitude:number,nearbyName:string,nearbyRegion:string,nearbyKind:string,discovered:string[],total:number,progress:number,health:number,charms:number,enemiesRemaining:number,combatMessage:string,activeTarget:{type:'person'|'place'|'boss',name:string}|null,dialogue:Dialogue|null,quiz:QuizState|null,weaponName:string,bossUnlocked:boolean,bossDefeated:boolean,bossHealth:number,bossMaxHealth:number,bossX:number,bossY:number,zoom:number,guideSpawned:boolean,guidedTour:boolean}} GameState
@@ -218,6 +219,11 @@ export class OdishaGame {
       activeTarget = { type: 'person', name: this.guideNpc.name }
     } else if (closestNpc.distance < INTERACT_DISTANCE) {
       activeTarget = { type: 'person', name: closestNpc.npc.name }
+    } else if (architecturalMonuments.some((monument) => Math.hypot(monument.x - this.player.x, monument.y - this.player.y) < INTERACT_DISTANCE)) {
+      const monument = architecturalMonuments
+        .map((item) => ({ item, distance: Math.hypot(item.x - this.player.x, item.y - this.player.y) }))
+        .reduce((best, current) => current.distance < best.distance ? current : best)
+      activeTarget = { type: 'place', name: monument.item.name }
     } else if (nearest.distance < INTERACT_DISTANCE) {
       activeTarget = { type: 'place', name: nearest.place.name }
     }
@@ -313,21 +319,23 @@ export class OdishaGame {
 
   startGuidedTour() {
     if (this.guidedTour.active) return
+    /** @param {{id:string,name:string,x:number,y:number}|undefined} entity @param {number} presentationSlide @returns {TourDestination} */
+    const tourStop = (entity, presentationSlide) => {
+      if (!entity) throw new Error(`Missing guided-tour destination for slide ${presentationSlide}.`)
+      return { id: entity.id, name: entity.name, x: entity.x, y: entity.y, presentationSlide }
+    }
     const destinations = [
-      ...npcPoints.map((npc) => ({
-        id: npc.id,
-        name: npc.name,
-        x: npc.x,
-        y: npc.y,
-        presentationSlide: npc.presentationSlide,
-      })),
-      ...pointsOfInterest.map((place) => ({
-        id: place.id,
-        name: place.name,
-        x: place.x,
-        y: place.y,
-        presentationSlide: place.presentationSlide,
-      })),
+      { id: 'cover', name: 'Traditions of Odisha', x: this.player.x, y: this.player.y, presentationSlide: 1 },
+      tourStop(npcPoints.find((npc) => npc.id === 'guide'), 2),
+      tourStop(npcPoints.find((npc) => npc.id === 'festival'), 3),
+      tourStop(npcPoints.find((npc) => npc.id === 'dancer'), 4),
+      tourStop(npcPoints.find((npc) => npc.id === 'weaver'), 5),
+      tourStop(npcPoints.find((npc) => npc.id === 'cook'), 6),
+      tourStop(npcPoints.find((npc) => npc.id === 'calendar'), 7),
+      tourStop(pointsOfInterest.find((place) => place.id === 'bhubaneswar'), 8),
+      tourStop(pointsOfInterest.find((place) => place.id === 'puri'), 9),
+      tourStop(pointsOfInterest.find((place) => place.id === 'konark'), 10),
+      tourStop(architecturalMonuments[0], 11),
     ]
     this.guidedTour = { active: true, waiting: false, destinations, index: 0, path: [], pathIndex: 0 }
     this.planGuidedTourPath()
@@ -386,6 +394,9 @@ export class OdishaGame {
         text: '',
         place: 'Guided tour',
         slide: destination.presentationSlide,
+        architectureSlide: ARCHITECTURAL_SLIDES.some((slide) => slide.number === destination.presentationSlide)
+          ? destination.presentationSlide
+          : undefined,
       })
     }
   }
@@ -401,6 +412,15 @@ export class OdishaGame {
       return
     }
     this.planGuidedTourPath()
+    this.publishState(null)
+  }
+
+  cancelGuidedTour() {
+    if (!this.guidedTour.active) return
+    this.guidedTour.active = false
+    this.guidedTour.waiting = false
+    this.guidedTour.path = []
+    this.player.moving = false
     this.publishState(null)
   }
 
@@ -451,9 +471,33 @@ export class OdishaGame {
     const nearestPlace = pointsOfInterest
       .map((spot) => ({ spot, distance: Math.hypot(spot.x - this.player.x, spot.y - this.player.y) }))
       .reduce((best, current) => current.distance < best.distance ? current : best)
+    const nearestMonument = architecturalMonuments
+      .map((monument) => ({ monument, distance: Math.hypot(monument.x - this.player.x, monument.y - this.player.y) }))
+      .reduce((best, current) => current.distance < best.distance ? current : best)
+    if (nearestMonument.distance < INTERACT_DISTANCE && nearestMonument.distance < nearestPlace.distance) {
+      const monument = nearestMonument.monument
+      this.publishState({
+        speaker: monument.name,
+        text: monument.description,
+        place: `${monument.kind} · ${monument.region}`,
+        slide: monument.architectureSlide,
+        architectureSlide: monument.architectureSlide,
+      })
+      return
+    }
     if (nearestPlace.distance < INTERACT_DISTANCE) {
       const place = nearestPlace.spot
       this.discovered.add(place.id)
+      if (place.architectureSlide) {
+        this.publishState({
+          speaker: place.name,
+          text: place.description,
+          place: `${place.kind} · ${place.region}`,
+          slide: place.architectureSlide,
+          architectureSlide: place.architectureSlide,
+        })
+        return
+      }
       const info = locations.find((item) => item.id === place.id)
       if (!info) return
       this.publishState({
@@ -462,6 +506,7 @@ export class OdishaGame {
         place: `${place.kind} · ${place.region}`,
         slide: place.presentationSlide,
       })
+      return
     }
   }
 

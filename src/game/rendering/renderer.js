@@ -1,5 +1,5 @@
 import { spriteFrame } from '../entities/player.js'
-import { npcPoints, pointsOfInterest } from '../world/world.js'
+import { architecturalMonuments, npcPoints, pointsOfInterest } from '../world/world.js'
 
 /**
  * @typedef {{depth:number, type:'tree', entity:{x:number,y:number,kind:number}} |
@@ -74,6 +74,11 @@ export class CanvasRenderer {
         drawables.push({ depth: place.y + 7, type: 'landmark', entity: place })
       }
     }
+    for (const monument of architecturalMonuments) {
+      if (this.landmarkSprite.complete && this.landmarkSprite.naturalWidth) {
+        drawables.push({ depth: monument.y + 7, type: 'landmark', entity: monument })
+      }
+    }
     for (const npc of npcPoints) {
       drawables.push({ depth: npc.y, type: 'npc', entity: npc })
     }
@@ -114,6 +119,11 @@ export class CanvasRenderer {
           this.drawNameplate(ctx, place.x, place.y + 38, place.name)
         }
       }
+      for (const monument of architecturalMonuments) {
+        if (Math.hypot(game.player.x - monument.x, game.player.y - monument.y) < 300) {
+          this.drawNameplate(ctx, monument.x, monument.y + 38, monument.name)
+        }
+      }
       for (const npc of npcPoints) {
         if (Math.hypot(game.player.x - npc.x, game.player.y - npc.y) < 300) {
           this.drawNameplate(ctx, npc.x, npc.y - 30, npc.name.split(',')[0])
@@ -130,6 +140,7 @@ export class CanvasRenderer {
       if (person) this.drawPrompt(ctx, person)
     } else if (!game.lastState?.dialogue && target?.type === 'place') {
       const place = pointsOfInterest.find((spot) => spot.name === target.name)
+        ?? architecturalMonuments.find((monument) => monument.name === target.name)
       if (place) this.drawPrompt(ctx, place)
     }
     ctx.restore()

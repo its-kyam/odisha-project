@@ -7,7 +7,9 @@
 </script>
 
 <div class="location-slide">
-  <img class="location-slide-photo" src={backgroundUrl} alt="" />
+  {#if slide.background}
+    <img class="location-slide-photo" src={backgroundUrl} alt="" />
+  {/if}
   <div class="location-slide-shade"></div>
   <svg class="location-slide-art" viewBox="0 0 620 560" aria-hidden="true">
     <defs>

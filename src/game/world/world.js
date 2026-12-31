@@ -1,4 +1,5 @@
 import { ODISHA_BOUNDARY, WORLD_SIZE } from './odisha-boundary.js'
+import { ARCHITECTURE_SLIDE_START } from './education.js'
 
 const MIN_LON = 81.3883644
 const MAX_LAT = 22.5675124
@@ -40,9 +41,9 @@ export function containsPoint(x, y) {
 }
 
 export const locations = [
-  { id: 'bhubaneswar', name: 'Bhubaneswar', region: 'Coastal Plains', kind: 'Capital', lon: 85.8245, lat: 20.2961, color: '#e6b955', description: 'The temple city. Stone towers rise above old lanes, and the scent of mahaprasad drifts from the Lingaraj shrine.', presentationSlide: 2 },
-  { id: 'puri', name: 'Puri', region: 'Coastal Plains', kind: 'Pilgrimage coast', lon: 85.8312, lat: 19.8135, color: '#e9a95e', description: 'Sea wind, golden sand, and the Rath Yatra route. Puri has welcomed pilgrims to the Jagannath temple for centuries.', presentationSlide: 3 },
-  { id: 'konark', name: 'Konark', region: 'Coastal Plains', kind: 'Sun temple', lon: 86.0946, lat: 19.8876, color: '#df895e', description: 'The Sun Temple stands as a stone chariot on the coast, its carved wheels keeping time with the morning light.', presentationSlide: 2 },
+  { id: 'bhubaneswar', name: 'Bhubaneswar', region: 'Coastal Plains', kind: 'Capital', lon: 85.8245, lat: 20.2961, color: '#e6b955', description: 'The temple city. Stone towers rise above old lanes, and the scent of mahaprasad drifts from the Lingaraj shrine.', presentationSlide: 2, architectureSlide: ARCHITECTURE_SLIDE_START },
+  { id: 'puri', name: 'Puri', region: 'Coastal Plains', kind: 'Pilgrimage coast', lon: 85.8312, lat: 19.8135, color: '#e9a95e', description: 'Sea wind, golden sand, and the Rath Yatra route. Puri has welcomed pilgrims to the Jagannath temple for centuries.', presentationSlide: 3, architectureSlide: ARCHITECTURE_SLIDE_START + 1 },
+  { id: 'konark', name: 'Konark', region: 'Coastal Plains', kind: 'Sun temple', lon: 86.0946, lat: 19.8876, color: '#df895e', description: 'The Sun Temple stands as a stone chariot on the coast, its carved wheels keeping time with the morning light.', presentationSlide: 2, architectureSlide: ARCHITECTURE_SLIDE_START + 2 },
   { id: 'chilika', name: 'Chilika Lake', region: 'Southern Coast', kind: 'Lagoon', lon: 85.25, lat: 19.72, color: '#72b9ad', description: 'A vast brackish lagoon, alive with fishing boats, reed beds, and winter flocks of migratory birds.', presentationSlide: 6 },
   { id: 'cuttack', name: 'Cuttack', region: 'Mahanadi Delta', kind: 'River city', lon: 85.883, lat: 20.4625, color: '#d9bc75', description: 'Silver filigree, old bazaars, and the great Mahanadi delta meeting place of river and road.', presentationSlide: 5 },
   { id: 'similipal', name: 'Similipal', region: 'Northern Highlands', kind: 'Tiger reserve', lon: 86.36, lat: 21.93, color: '#8cb874', description: 'A cool green highland of sal forest, waterfalls, and red-earth tracks in Mayurbhanj.', presentationSlide: 7 },
@@ -53,6 +54,15 @@ export const locations = [
 ]
 
 export const pointsOfInterest = locations.map((place) => ({ ...place, ...pointAt(place.lon, place.lat) }))
+
+export const architecturalMonuments = [
+  { id: 'udayagiri-khandagiri', name: 'Udayagiri & Khandagiri Caves', region: 'Bhubaneswar', kind: 'Rock-cut caves', lon: 85.8065, lat: 20.2582, description: 'Ancient Jain caves turn the sandstone twin hills into a landscape of shrines, inscriptions, and monastic chambers.', architectureSlide: ARCHITECTURE_SLIDE_START + 3 },
+  { id: 'khandagiri', name: 'Khandagiri Caves', region: 'Bhubaneswar', kind: 'Rock-cut caves', lon: 85.7958, lat: 20.2585, description: 'Carved caves and shrines follow the sandstone slopes of Khandagiri, a historic Jain pilgrimage hill.', architectureSlide: ARCHITECTURE_SLIDE_START + 4 },
+  { id: 'dhauli', name: 'Dhauli Shanti Stupa', region: 'Bhubaneswar', kind: 'Peace monument', lon: 85.8395, lat: 20.1922, description: 'The white Shanti Stupa overlooks the Daya River, near rock edicts associated with Ashoka.', architectureSlide: ARCHITECTURE_SLIDE_START + 5 },
+  { id: 'mukteshwar', name: 'Mukteshwar Temple', region: 'Bhubaneswar', kind: 'Kalinga temple', lon: 85.8342, lat: 20.2381, description: 'A sandstone shrine famed for its carved gateway and finely detailed Kalinga-style architecture.', architectureSlide: ARCHITECTURE_SLIDE_START + 6 },
+  { id: 'barabati', name: 'Barabati Fort', region: 'Cuttack', kind: 'Historic fort', lon: 85.8832, lat: 20.4827, description: 'The old fort’s surviving gateway recalls Cuttack’s role as a guarded river settlement.', architectureSlide: ARCHITECTURE_SLIDE_START + 7 },
+  { id: 'rajarani', name: 'Rajarani Temple', region: 'Bhubaneswar', kind: 'Kalinga temple', lon: 85.8394, lat: 20.2408, description: 'Rajarani is a celebrated sandstone monument, known for its sculpted tower and elaborate stonework.', architectureSlide: ARCHITECTURE_SLIDE_START + 8 },
+].map((monument) => ({ ...monument, ...pointAt(monument.lon, monument.lat) }))
 
 export const bossArena = pointAt(83.35, 20.25)
 
@@ -69,6 +79,7 @@ export const npcPoints = npcs.map((person, index) => ({ ...person, phase: index 
 
 export const obstacles = [
   ...pointsOfInterest.map((place) => ({ x: place.x, y: place.y, radius: place.id === 'chilika' ? 0 : 12, id: place.id })),
+  ...architecturalMonuments.map((monument) => ({ x: monument.x, y: monument.y, radius: 10, id: monument.id })),
   ...npcPoints.map((person) => ({ x: person.x, y: person.y, radius: 15, id: person.id })),
   { ...pointAt(83.62, 20.71), radius: 13, id: 'tree-3' },
   { ...pointAt(84.02, 20.02), radius: 18, id: 'rock-1' },

@@ -25,11 +25,11 @@ pnpm preview
 | E or Space | Talk / discover a nearby place |
 | J | Attack with your equipped weapon |
 | Q | Cycle between the bamboo staff, Sun Chakra, and Conch Pulse |
-| Escape | Pause / leave the quiz |
+| Escape | Pause, leave the quiz, or stop the guided tour |
 | Mouse wheel | Zoom |
 | Click and drag | Pan the map |
 
-The minimap marks your position and discovered places. Meet Malati after visiting all ten places to take a four-question quiz about Odisha's festivals, dance, weaving, and food. Passing reveals the Forest Warden's western grove. Forest wisps and the Warden can be fought with three weapons; getting caught returns you to the trailhead. The settings menu toggles nearby labels and idle motion and adjusts the map scale.
+The minimap marks your position and discovered places. Odisha Story Guide presents slides 1–11 once, in order. Architectural landmarks open dedicated story cards based on the deck's temple and cave slides. Meet Malati after visiting all ten places to take a four-question quiz about Odisha's festivals, dance, weaving, and food. Passing reveals the Forest Warden's western grove. Forest wisps and the Warden can be fought with three weapons; getting caught returns you to the trailhead. The settings menu toggles nearby labels and idle motion and adjusts the map scale.
 
 ## Project layout
 
