@@ -6,8 +6,25 @@ import slide05 from '../assets/presentation-slides/slide-05.png'
 import slide06 from '../assets/presentation-slides/slide-06.png'
 import slide07 from '../assets/presentation-slides/slide-07.png'
 import slide08 from '../assets/presentation-slides/slide-08.png'
+import slide09 from '../assets/presentation-slides/slide-09.png'
+import slide10 from '../assets/presentation-slides/slide-10.png'
+import slide11 from '../assets/presentation-slides/slide-11.png'
+import slide12 from '../assets/presentation-slides/slide-12.png'
 
-const slideUrls = [slide01, slide02, slide03, slide04, slide05, slide06, slide07, slide08]
+const slideUrls = [
+  slide01,
+  slide02,
+  slide03,
+  slide04,
+  slide05,
+  slide06,
+  slide07,
+  slide08,
+  slide09,
+  slide10,
+  slide11,
+  slide12,
+]
 /** @type {HTMLImageElement[]} */
 const preloadImages = []
 let preloadStarted = false

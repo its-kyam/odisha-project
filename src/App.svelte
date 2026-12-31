@@ -69,10 +69,10 @@
     'Art and Handlooms',
     'Food and Daily Customs',
     'Sacred Months',
-    'Lingaraj Temple',
-    'Jagannath Temple',
-    'Konark Sun Temple',
-    'Udayagiri & Khandagiri Caves',
+    'Lingaraj temple',
+    'Jagannath temple',
+    'KONARK SUN TEMPLE',
+    'Udayagiri and Khandagiri Cave',
     'Thank You',
   ]
   /** @type {Record<'up'|'left'|'down'|'right', string[]>} */
@@ -229,8 +229,7 @@
   function showPresentationSlide(slideNumber, source) {
     const title = presentationTitles[slideNumber - 1]
     if (!title) throw new Error(`Unknown presentation slide: ${slideNumber}`)
-    const architecture = ARCHITECTURAL_SLIDES.find((slide) => slide.number === slideNumber)
-    activeSlide = { number: slideNumber, title, source, ...(architecture ? { architecture } : {}) }
+    activeSlide = { number: slideNumber, title, source }
     menu = ''
     discoveryAudio?.play()
   }
@@ -564,13 +563,8 @@
           <div class="presentation-content">
             <div class="presentation-preview">
               {#key activeSlide.number}
-                {#if activeSlide.architecture}
+                {#if activeSlide.architecture && (activeSlide.number < 8 || activeSlide.number > 11)}
                   <LocationSlide slide={activeSlide.architecture} />
-                {:else if activeSlide.number === 12}
-                  <div class="presentation-thank-you">
-                    <strong>Thank You</strong>
-                    <span>Jai Jagannath!</span>
-                  </div>
                 {:else}
                   <img
                     class="presentation-slide"
